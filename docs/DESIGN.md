@@ -45,10 +45,13 @@ Media never goes through Home Assistant: the phone and go2rtc talk directly, go2
    give an empty picture in the first second). Ring mode `notify`/`both`: the notification with the picture and an
    Answer action opening the app with the package. A phone that is not paired only gets a notification saying so.
 4. The app opens over the lock screen (`setShowWhenLocked`, `setTurnScreenOn`), rings on the alarm stream with
-   vibration, asks for the snapshot over the sealed channel and shows it in the round badge, and starts a
-   **video-only** WebRTC call; the live video replaces the snapshot at the first frame.
-5. Answer (slide): the ring stops, "answered" goes to Home Assistant, the app enters call mode (loudspeaker) and
-   **reconnects** the call with door audio and microphone. Deny: the ring stops, the app closes.
+   vibration, asks for the snapshot over the sealed channel and shows it in the round badge. By default it opens
+   **no stream at all** while it rings: no WebSocket, no PeerConnection (see "The intercom bus" below). With the
+   intercom option "Live video while ringing" on, it starts a **video-only** WebRTC call and the live video replaces
+   the snapshot at the first frame.
+5. Answer (slide): the ring stops, "answered" goes to Home Assistant, the app enters call mode (loudspeaker) and starts
+   **one** call with video, door audio and microphone (with live video on, this replaces the video-only call).
+   Deny: the ring stops, the app closes.
 6. Every 2 s the ringing app polls the ring state: `answered` (another phone, the handset, the door) closes it as
    answered, `missed` (the WiBox gave up) as missed. The app's own ring duration also ends it as missed, with a local
    missed call notification.
@@ -66,6 +69,17 @@ Media never goes through Home Assistant: the phone and go2rtc talk directly, go2
 The first outcome wins. Answered clears the ring notification on every phone. Missed turns it into a "Missed call"
 notification with the picture when the phones only got notifications (mode `notify`); otherwise the app posts its own
 and the Home Assistant one is cleared.
+
+## The intercom bus
+
+The wibox-media firmware opens the intercom's VDS bus line while an RTSP viewer is connected
+(`rtsp_intercom_line_enabled`, see `docs/coexistence.md` in cmos486/wibox-media). A phone watching the video while the
+panel rings could keep that line during the panel's call and stop the indoor monitor from answering. So the ringing
+phone shows only the snapshot (taken by Home Assistant, sent over the sealed channel) and opens nothing until it is
+answered, which the app decides in `RingPolicy`: no session while ringing, a video-only one with `liveRing`, the full
+call otherwise. A network change while it rings does not open one either. If the call is answered on the indoor
+monitor (`physical_handset_answered`) or ends while the phone rings, the poll closes the ring screen and the phone has
+never touched the stream. `liveRing` is an intercom option sent in the package (missing in older packages: off).
 
 ## WebRTC
 

@@ -19,7 +19,9 @@ data class WebRtcConfig(val wsPath: String, val expires: Long, val iceServers: L
 /** Everything the call screen needs to know about one intercom, from the package Home Assistant sent. */
 data class CameraConfig(val id: String, val name: String, val ring: Boolean = false, val issued: Long = 0,
     val quick: List<QuickOption> = emptyList(), val ha: String = "", val app: String = "", val phoneId: String = "",
-    val frigateUrl: String = "", val frigateCamera: String = "", val ringId: String = "", val webrtc: WebRtcConfig? = null) {
+    val frigateUrl: String = "", val frigateCamera: String = "", val ringId: String = "", val webrtc: WebRtcConfig? = null,
+    /** Live video while it rings: off unless Home Assistant says so, since a viewer can hold the intercom bus. */
+    val liveRing: Boolean = false) {
 
     /** The full wss:// address of the signalling socket, from the Home Assistant address and the signed path. */
     fun wsUrl(rtc: WebRtcConfig? = webrtc): String? {
@@ -40,7 +42,7 @@ data class CameraConfig(val id: String, val name: String, val ring: Boolean = fa
             return CameraConfig(root.getString("doorbell"), root.getString("name"), root.optBoolean("ring", false), root.optLong("issued", 0),
                 quick(root), root.optString("ha"), root.optString("app"), "",
                 root.optJSONObject("frigate")?.optString("url").orEmpty(), root.optJSONObject("frigate")?.optString("camera").orEmpty(), root.optString("ringId"),
-                WebRtcConfig.fromJson(root.optJSONObject("webrtc")))
+                WebRtcConfig.fromJson(root.optJSONObject("webrtc")), root.optBoolean("liveRing", false))
         }
 
         private fun quick(root: JSONObject): List<QuickOption> {

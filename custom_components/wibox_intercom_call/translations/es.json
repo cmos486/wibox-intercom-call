@@ -39,7 +39,11 @@
           "ice_servers": "Servidores ICE (STUN, separados por comas)",
           "snapshot_entity": "Imagen de snapshot (opcional, si la c\u00e1mara no da imagen)",
           "frigate_url": "Direcci\u00f3n de Frigate (opcional)",
-          "frigate_camera": "Nombre de la c\u00e1mara en Frigate"
+          "frigate_camera": "Nombre de la c\u00e1mara en Frigate",
+          "live_ring": "V\u00eddeo en directo mientras suena"
+        },
+        "data_description": {
+          "live_ring": "Apagado: el m\u00f3vil que suena muestra solo la foto y la videollamada empieza al contestar. Encendido: v\u00eddeo en directo mientras suena. Aviso: con el firmware wibox-media un visor de v\u00eddeo puede ocupar la l\u00ednea del bus del portero e impedir contestar desde el monitor f\u00edsico de casa."
         }
       },
       "quick": {

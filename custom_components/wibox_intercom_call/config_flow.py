@@ -21,6 +21,7 @@ from .const import (
     CONF_OPEN_DOOR,
     CONF_QUICK,
     CONF_RING_MODE,
+    CONF_LIVE_RING,
     CONF_RING_TIMEOUT,
     CONF_SNAPSHOT,
     DEFAULT_ICE,
@@ -84,6 +85,7 @@ class WiboxCallConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_NOTIFY: user_input.get(CONF_NOTIFY, []),
                 CONF_RING_MODE: DEFAULT_RING_MODE,
                 CONF_RING_TIMEOUT: DEFAULT_RING_TIMEOUT,
+                CONF_LIVE_RING: False,
                 CONF_ICE: DEFAULT_ICE,
                 CONF_QUICK: [open_door_option(data[CONF_OPEN_DOOR], text(self.hass, "open"))] if data.get(CONF_OPEN_DOOR) else [],
             }
@@ -148,6 +150,7 @@ class WiboxCallOptionsFlow(OptionsFlow):
                 vol.Required(CONF_RING_TIMEOUT, default=options.get(CONF_RING_TIMEOUT, DEFAULT_RING_TIMEOUT)): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=15, max=300, step=5, unit_of_measurement="s", mode=selector.NumberSelectorMode.BOX)
                 ),
+                vol.Required(CONF_LIVE_RING, default=options.get(CONF_LIVE_RING, False)): bool,
                 vol.Required(CONF_ICE, default=options.get(CONF_ICE, DEFAULT_ICE)): str,
                 vol.Optional(CONF_SNAPSHOT, description={"suggested_value": options.get(CONF_SNAPSHOT)}): entity("image"),
                 vol.Optional(CONF_FRIGATE_URL, description={"suggested_value": options.get(CONF_FRIGATE_URL, "")}): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.URL)),

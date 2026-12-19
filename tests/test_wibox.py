@@ -111,7 +111,7 @@ async def test_setup_picks_the_wibox_entities_and_adds_open_door(hass: HomeAssis
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {**DATA, "notify": ["mobile_app_my_phone"]})
     assert result["type"] is FlowResultType.CREATE_ENTRY and result["data"] == DATA
     options = result["options"]
-    assert options["notify"] == ["mobile_app_my_phone"] and options["ring_mode"] == "both"
+    assert options["notify"] == ["mobile_app_my_phone"] and options["ring_mode"] == "both" and options["live_ring"] is False
     assert options["quick_options"] == [{"id": 1, "label": "Open door", "icon": "door", "hold": True, "action": [{"action": "button.press", "target": {"entity_id": OPEN}}]}]
 
     # The same intercom twice is refused.
@@ -183,6 +183,7 @@ async def test_a_wibox_ring_opens_the_app_and_notifies_with_the_picture(hass: Ho
     assert package["webrtc"]["ws"].startswith(f"/api/webrtc/ws?entity={CAMERA}&authSig=")
     assert package["webrtc"]["ice"] == ["stun:stun.example:3478"]
     assert package["buttons"] == [{"id": 1, "label": "Open door", "icon": "door", "hold": True}]  # nothing about the action
+    assert package["liveRing"] is False  # by default the phone shows the snapshot while it rings, no live video
     assert "button.press" not in json.dumps(package)
     assert events[0].data == {"intercom": entry.entry_id, "name": "Portero", "kind": "ringing", "ring": "call-42"}
 
@@ -501,6 +502,22 @@ async def test_settings_keep_the_quick_options(hass: HomeAssistant) -> None:
     from custom_components.wibox_intercom_call.ring import ice_servers
 
     assert ice_servers(entry) == ["stun:a:3478", "stun:b:3478"]
+    assert entry.options["live_ring"] is False  # the form's default
+
+
+async def test_live_video_while_ringing_goes_in_the_package(hass: HomeAssistant) -> None:
+    entry, calls, keys = await _paired(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "settings"})
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"notify": ["mobile_app_phone"], "ring_mode": "both", "ring_timeout": 60, "live_ring": True, "ice_servers": "stun:a:3478"}
+    )
+    await hass.async_block_till_done()
+    assert entry.options["live_ring"] is True
+    fire(hass, "ringing", "call-7")
+    await hass.async_block_till_done()
+    package = json.loads(open_package(keys["mobile_app_phone"][1], _blob(calls["mobile_app_phone"][0])))
+    assert package["liveRing"] is True and package["ringId"] == "call-7"
 
 
 async def test_the_test_ring_service(hass: HomeAssistant) -> None:

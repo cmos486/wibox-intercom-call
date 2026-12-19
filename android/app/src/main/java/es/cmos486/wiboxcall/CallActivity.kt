@@ -432,7 +432,7 @@ class CallActivity : Activity() {
         needFresh = true
         val config = currentConfig ?: return connect()
         showCall()
-        restartSession(config, !ringing)
+        startAllowedSession(config)
     }
 
     /** "Try again (5)": the button counts down and presses itself, and starts over if the camera is still out of reach. */
@@ -462,7 +462,12 @@ class CallActivity : Activity() {
     private val networkCallback = object : android.net.ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: android.net.Network) {
             // The network is back (or changed, Wi-Fi to mobile): try the call again by itself.
-            runOnUiThread { if (disconnected || (currentConfig != null && session == null)) retry() }
+            runOnUiThread {
+                val config = currentConfig
+                // Not while it rings with the snapshot only: no stream may open before the answer.
+                if (config != null && RingPolicy.session(ringing, config.liveRing) == RingPolicy.Session.NONE) return@runOnUiThread
+                if (disconnected || (config != null && session == null)) retry()
+            }
         }
     }
 
@@ -604,8 +609,8 @@ class CallActivity : Activity() {
     }
 
     /**
-     * Answered: the sound and vibration stop, and the call is started again with the door's sound and the microphone.
-     * While it rang it carried video only, so that no voice-call audio turned the ring down or lit the microphone.
+     * Answered: the sound and vibration stop, and the one call starts with video, the door's sound and the microphone.
+     * While it rang there was no stream (the default) or a video-only one (live video while ringing), which is replaced.
      */
     private fun answer() {
         if (!ringing) return
@@ -716,8 +721,17 @@ class CallActivity : Activity() {
         loadSnapshot(config)
         if (!networkUp()) { showDisconnected(getString(R.string.no_network), getString(R.string.banner_no_network)); return }
         showCall()
-        if (!ringing) enterCallAudio()  // while it rings the call is video only
-        restartSession(config, !ringing)
+        if (!ringing) enterCallAudio()  // while it rings there is no voice call
+        startAllowedSession(config)
+    }
+
+    /** Opens the session the ring state allows: none while it rings (unless live video is on), else the full call. */
+    private fun startAllowedSession(config: CameraConfig) {
+        when (RingPolicy.session(ringing, config.liveRing)) {
+            RingPolicy.Session.NONE -> mark("ringing with the snapshot only, no stream until answered")
+            RingPolicy.Session.VIDEO_ONLY -> restartSession(config, false)
+            RingPolicy.Session.FULL -> restartSession(config, true)
+        }
     }
 
     /**

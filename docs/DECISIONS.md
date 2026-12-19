@@ -32,7 +32,18 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   backchannel. One sendrecv line might not map onto the RTSP producer plus the ONVIF backchannel the same way. Not
   tested on the WiBox: kept the known-good shape.
 
-## Ringing is video-only, answering reconnects with audio
+## While it rings: snapshot only by default (v0.1.1)
+
+- **Decision**: a ringing phone opens no WebSocket and no PeerConnection unless the intercom option "Live video while
+  ringing" is on (default off). Answering starts one call with video, door audio and microphone.
+- **Alternatives**: always live video (v0.1.0); the option per phone in the app's settings.
+- **Why**: with wibox-media an RTSP viewer opens the intercom bus line, so a phone watching while the panel rings can
+  stop the indoor monitor from answering. The option lives **in the integration** and goes in the package (`liveRing`)
+  because the bus is a property of the intercom, not of a phone: one phone with it on blocks the monitor for the whole
+  house, so it is set once, by whoever administers Home Assistant, for every phone. Packages without the field
+  (v0.1.0) mean off.
+
+## With live video while ringing: video only, answering reconnects with audio
 
 - **Alternatives**: one call from the start, with the mic track disabled and the door audio muted.
 - **Why**: Reocom keeps the door's sound and the microphone off while ringing, so a voice-call stream does not turn

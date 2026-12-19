@@ -28,10 +28,11 @@ Home Assistant (this integration)
     signed path /api/webrtc/ws?entity=camera.xxx&authSig=... (valid 5 min), ICE servers
   - notify.mobile_app_xxx: "command_activity" (opens the app) and/or a notification
                   |
-Phone: Companion app starts WiBox Call -> ring screen over the lock screen, snapshot, live video
+Phone: Companion app starts WiBox Call -> ring screen over the lock screen with the snapshot
+  - no stream while it rings (unless "Live video while ringing" is on: video only)
   - signalling: wss://<ha>/api/webrtc/ws?...  (AlexxIT/WebRTC proxies it to go2rtc /api/ws)
   - media: directly to go2rtc :8555 (public candidate via STUN)
-  - answer -> reconnects with the door's audio and the microphone (push-to-talk)
+  - answer -> one call with video, the door's audio and the microphone (push-to-talk)
   - "Open door" / answered / poll / new signed URL / snapshot -> encrypted webhook to Home Assistant
 ```
 
@@ -105,7 +106,9 @@ only use is signing the signalling addresses. It is removed with the last interc
 ## Settings (Configure in Home Assistant)
 
 - **Phones and settings**: phones to ring; how a ring arrives (notification, open the app, both: default both); missed
-  after N seconds; ICE servers (default `stun:stun.cloudflare.com:3478`); an optional image entity used for the
+  after N seconds; **live video while ringing** (default off: the ringing phone shows the snapshot and the video starts
+  when you answer. Turning it on gives live video while it rings, but with wibox-media a video viewer can hold the
+  intercom bus line and stop the indoor monitor from answering); ICE servers (default `stun:stun.cloudflare.com:3478`); an optional image entity used for the
   snapshot when the camera gives none; optional Frigate address and camera for the recording link in the history.
 - **Quick options**: up to three buttons on the ring and call screens, each running any Home Assistant action, optionally
   hold to confirm. The phone only knows their label and icon.

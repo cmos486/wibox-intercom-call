@@ -39,7 +39,11 @@
           "ice_servers": "ICE servers (STUN, comma separated)",
           "snapshot_entity": "Snapshot image (optional, used when the camera gives no picture)",
           "frigate_url": "Frigate address (optional)",
-          "frigate_camera": "Camera name in Frigate"
+          "frigate_camera": "Camera name in Frigate",
+          "live_ring": "Live video while ringing"
+        },
+        "data_description": {
+          "live_ring": "Off: the ringing phone shows only the snapshot, and the video call starts when you answer. On: live video while it rings. Warning: with the wibox-media firmware a video viewer can hold the intercom bus line, which may stop the indoor monitor from answering the call."
         }
       },
       "quick": {

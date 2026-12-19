@@ -39,7 +39,11 @@
           "ice_servers": "Servidors ICE (STUN, separats per comes)",
           "snapshot_entity": "Imatge de snapshot (opcional, si la c\u00e0mera no dona imatge)",
           "frigate_url": "Adre\u00e7a de Frigate (opcional)",
-          "frigate_camera": "Nom de la c\u00e0mera a Frigate"
+          "frigate_camera": "Nom de la c\u00e0mera a Frigate",
+          "live_ring": "V\u00eddeo en directe mentre sona"
+        },
+        "data_description": {
+          "live_ring": "Apagat: el m\u00f2bil que sona mostra nom\u00e9s la foto i la videotrucada comen\u00e7a en respondre. Enc\u00e8s: v\u00eddeo en directe mentre sona. Av\u00eds: amb el firmware wibox-media un visor de v\u00eddeo pot ocupar la l\u00ednia del bus del porter i impedir respondre des del monitor f\u00edsic de casa."
         }
       },
       "quick": {

@@ -1,4 +1,4 @@
-# Report v0.1.0
+# Report
 
 What was built, what was tested and how, and what still needs your doorbell, your Home Assistant and your phone.
 Nothing was installed, restarted or changed on the author's production Home Assistant.
@@ -111,3 +111,25 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
 - The updater is on and reads this repo's public releases.
 - GitHub may keep unreferenced old commits reachable by hash for a while after a force-push; they contained no
   secrets, only the names above.
+
+## v0.1.1: no stream while ringing by default
+
+- New intercom option **Live video while ringing** (default off), sent to the phones in the package (`liveRing`).
+  Off: the ring screen shows the snapshot only, and no WebSocket or PeerConnection is opened until the phone answers,
+  then one call with video, audio and microphone. On: the v0.1.0 behaviour. Reason: wibox-media opens the intercom bus
+  while an RTSP viewer is connected, which can stop the indoor monitor from answering (see DESIGN, "The intercom bus").
+- Also fixed: a network change while ringing would have started a session; it no longer does when the option is off.
+- **Tested**:
+  - 39 integration tests, including the option's default, the settings form and `liveRing` in the ring package.
+  - 31 app unit tests, including `RingPolicy` (no session while ringing with the option off) and parsing `liveRing`,
+    with a missing field meaning off.
+  - On the Android emulator, against go2rtc and a fake Home Assistant that logs every request (app channel and the
+    signalling WebSocket):
+    - option off: during a 15 s ring, with Wi-Fi and data switched off and on in the middle, the logs show the
+      snapshot and polls but **no signalling socket**; the badge shows the snapshot. After the answer there is exactly
+      one socket, connected 1.2 s after the swipe, first frame after 1.8 s;
+    - option off, ring answered elsewhere (poll says `answered`, as for `physical_handset_answered`) or `missed`: the
+      phone stopped ringing and closed, with no socket ever opened;
+    - option on: video-only socket while ringing, closed on answer and replaced by an audio+video one.
+- **Not tested**: whether the indoor monitor can answer with a real WiBox in either mode. The poll interval (2 s)
+  is how long the phone may still ring after the monitor answered.

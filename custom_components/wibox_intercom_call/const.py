@@ -10,6 +10,7 @@ CONF_DOOR_SENSOR = "door_sensor_entity"  # optional binary_sensor.*_door_unlocke
 CONF_SNAPSHOT = "snapshot_entity"  # optional image.*_snapshot, used before the camera
 CONF_NOTIFY = "notify"  # notify service names of the phones to ring
 CONF_RING_MODE = "ring_mode"  # how a ring reaches the phones: see RING_MODES
+CONF_LIVE_RING = "live_ring"  # open the live video while it rings (may hold the intercom bus, see DESIGN)
 CONF_RING_TIMEOUT = "ring_timeout"  # seconds without an answer before a ring counts as missed
 CONF_ICE = "ice_servers"  # STUN/TURN urls for the app, comma separated
 CONF_QUICK = "quick_options"  # up to MAX_QUICK shortcuts shown on the ringing and call screens
