@@ -1,185 +1,112 @@
-# Reocom design
+# WiBox Intercom Call design
 
-> The reasoning behind Reocom, kept in step with what was built. For how to set it up and use it, see the [guide](GUIDE.md).
+> How it works and why, kept in step with what was built. Setup: [README](../README.md). Choices and their
+> alternatives: [DECISIONS](DECISIONS.md).
 
 ## Goal
 
-Someone rings. Within a few seconds of tapping the notification, you are talking to them.
-
-Target: **about 3 seconds from tap to being heard** (an estimate, to be measured in milestone 0).
+The street door rings, the phone behaves like a phone call: screen on, over the lock screen, loud, slide to answer,
+see and talk to the visitor, open the door. At home and away, with no VPN.
 
 ## Non-goals
 
-- A general camera viewer. No device list, no recordings browser.
-- A background service on the phone. The Home Assistant Companion app delivers the notification.
-- iPhone support, in the first version.
-
-## Standalone use
-
-The app also has a manual "add camera" option (*Settings, Add a camera*): enter the doorbell's address,
-user and password by hand, and use the call screen without Home Assistant. No notifications, pairing,
-quick options or ring screen come with it; it is the same live video and two-way talk, opened from the
-app itself. This keeps the app useful to people without Home Assistant, and it needs no separate call
-screen: a camera added by hand is stored like a paired doorbell's package (the same JSON), sealed with a
-key made on the phone instead of one shared with Home Assistant. It is still one doorbell at a time, not a
-device list.
+- A camera viewer or a recordings browser (Frigate links in the history are kept from Reocom, nothing more).
+- A background service on the phone: the Home Assistant Companion app delivers the ring (FCM).
+- iPhone.
+- Using the app without Home Assistant (Reocom's manual camera mode is gone: WebRTC needs the Home Assistant proxy).
 
 ## Overview
 
 ```
-Doorbell ──webhook──► Reocom integration ──notify (Companion)──► Phone
-                           ▲      │                               │
-                           │      └─ runs your actions            │ tap
-                           │                                      ▼
-                           └──── answered / reply / button ──── Reocom app ──video, talk──► Doorbell
+WiBox (wibox-media firmware)
+  |-- MQTT --> event.*_call_event, button.*_open_door, binary_sensor.*_door_unlocked, camera.* (RTSP)
+  |                                   |
+  |                      Home Assistant + this integration ---- notify (Companion, FCM) ----> phone
+  |                                   ^                                                        |
+  |                                   +---- sealed webhook: answered / poll / button ---------+
+  |                                   |     / webrtc (new signed URL) / snapshot              |
+  |                AlexxIT WebRTC: /api/webrtc/ws (signed) <------ signalling (wss) -----------+
+  |                                   | proxies to                                             |
+  +-- RTSP (+ ONVIF backchannel) <-- go2rtc :8555 <=========== WebRTC media (UDP/TCP) ==========+
 ```
 
-The app talks to the doorbell directly for video and sound. Everything else goes through Home
-Assistant.
+Media never goes through Home Assistant: the phone and go2rtc talk directly, go2rtc advertising its public address
+(STUN). Home Assistant carries the signalling over the same HTTPS address the phone already uses.
 
 ## What happens on a ring
 
-1. The doorbell calls the webhook the integration made for it. Only `VISITOR` (the button) and
-   `TEST` count; motion and person detection never ring.
-2. The integration takes a snapshot and builds an encrypted package for the app.
-3. Each chosen phone is reached the way the doorbell is set up to: a notification with the snapshot
-   and an *Answer* action, the app opened straight onto the ring screen through the Companion app, or
-   both. A ring is only played when it is less than 90 seconds old.
-4. The app rings (sound on the alarm stream, vibration) over a screen with the live picture. *Answer*
-   by sliding, or deny. Video starts at once; the camera's sound and the microphone only start once
-   it is answered, because they would make the phone turn the ring down.
-5. When one phone answers, or a door sensor turns on, Home Assistant tells the others, which stop
-   ringing and write the ring down as answered. A ring nobody answers becomes a missed-ring notification.
+1. The WiBox publishes `ringing` (with `call_id`); the MQTT event entity changes state. The integration only reacts to
+   a fresh state change (not coming back from `unavailable`, not older than 30 s) and to one `ringing` per call id.
+2. It starts the ring (`ring id` = call id), fires `wibox_intercom_call_ring` and, per chosen phone that is paired,
+   seals a package: name, ring id, quick options (label and icon only), Home Assistant's external URL, the app
+   webhook id and `webrtc = {ws: signed path, exp, ice}`.
+3. Ring mode `open_app`/`both`: `command_activity` to the Companion app first, so the call screen opens as soon as
+   possible. Then the snapshot (camera, then the optional image entity, up to 3 tries 1 s apart, because the WiBox can
+   give an empty picture in the first second). Ring mode `notify`/`both`: the notification with the picture and an
+   Answer action opening the app with the package. A phone that is not paired only gets a notification saying so.
+4. The app opens over the lock screen (`setShowWhenLocked`, `setTurnScreenOn`), rings on the alarm stream with
+   vibration, asks for the snapshot over the sealed channel and shows it in the round badge, and starts a
+   **video-only** WebRTC call; the live video replaces the snapshot at the first frame.
+5. Answer (slide): the ring stops, "answered" goes to Home Assistant, the app enters call mode (loudspeaker) and
+   **reconnects** the call with door audio and microphone. Deny: the ring stops, the app closes.
+6. Every 2 s the ringing app polls the ring state: `answered` (another phone, the handset, the door) closes it as
+   answered, `missed` (the WiBox gave up) as missed. The app's own ring duration also ends it as missed, with a local
+   missed call notification.
 
-## The app
+### Answered and missed
 
-```
-┌──────────────────────────┐
-│ Front door          0:07 │
-│                          │
-│        live video        │
-│                          │
-├──────────────────────────┤
-│ ‹ On our way │ Parcel  › │   quick replies, swipe for more
-├──────────────────────────┤
-│   🔊       ( 🎤 )     ✕  │
-│  sound      talk    close│
-│      [ Open gate ]       │   your buttons
-└──────────────────────────┘
-```
-
-- **Talk:** hold to speak. Slide up while holding, or press twice quickly, to lock the microphone
-  on; a press ends it. While the microphone is open the door is turned down, against echo.
-- **Already answered:** the other phones stop ringing at once.
-- **Language:** follows the phone. English and Dutch to begin with; others are a translation file.
-- Opening the app without a ring shows the last doorbell.
-
-## The integration
-
-Set up entirely in the UI:
-
-1. Add a doorbell: name, address, user and password. The integration shows its webhook URL to paste
-   into the Reolink settings, and confirms when a test call arrives.
-2. Choose the phones to notify.
-3. Add quick replies and buttons.
-4. Pair a phone: scan a QR code with the app.
-
-Passwords live in the config entry, entered in masked fields. Home Assistant does not encrypt that
-storage, but they never appear in YAML, templates or traces.
-
-### Buttons
-
-A button is a label and any Home Assistant action. Reocom knows nothing about gates or locks.
-
-| Field | Example |
+| Source | Effect |
 |---|---|
-| Label, icon | "Open gate" |
-| Action | any action: `cover.open_cover`, `lock.unlock`, a script |
-| State from (optional) | an entity whose state is shown on the button |
-| Hold to confirm | on for anything that opens something |
+| a phone (`answered` message), a quick option pressed while ringing | answered, `by` = notify service |
+| `established`, `physical_handset_answered`, `door_opened` | answered, `by` = `intercom` |
+| door sensor off -> on | answered, `by` = `door` |
+| `timeout`, `ring_ignored`, `hang_up_0/1`, `sip_ended/failed/cancelled` while ringing | missed, `reason` = event type |
+| no answer within the ring timeout (60 s) | missed, `reason` = `timeout` |
 
-Quick replies work the same way. The default action plays one of the doorbell's recorded messages.
+The first outcome wins. Answered clears the ring notification on every phone. Missed turns it into a "Missed call"
+notification with the picture when the phones only got notifications (mode `notify`); otherwise the app posts its own
+and the Home Assistant one is cleared.
 
-The app only sends "button 2 was pressed". Home Assistant decides what that does, so the app cannot
-call anything that was not set up.
+## WebRTC
 
-### Events
+Signalling is exactly the wibox-intercom-video-card's, which works with this go2rtc/WiBox setup:
 
-The integration fires events for *ring* (`reocom_ring`), *answered* (`reocom_answered`) and *button*
-(`reocom_button`), for your own automations. No automation is needed for the basic behaviour.
+- Offer, unified plan, max-bundle: `audio sendonly` (mic, only in an answered call with the permission),
+  `video recvonly`, `audio recvonly` (only in an answered call). go2rtc cannot renegotiate over its WebSocket, so the
+  microphone must be in the first offer; push-to-talk enables or disables the track, nothing else.
+- Socket open: `{"type":"webrtc/offer","value":sdp}`, then the local candidates gathered meanwhile (go2rtc drops
+  candidates sent before the offer), `""` at the end of gathering. Remote `webrtc/candidate` are added with
+  `sdpMid "0"`, after the answer. A `keepalive` message every 30 s keeps idle proxies from closing the socket;
+  closing the socket ends the call in go2rtc.
+- Connection: 20 s to connect. `disconnected` is left alone (Wi-Fi to mobile handover); `failed`/`closed`, or the
+  socket closing, end the session. The app then retries after 1, 2, 4, 8, 15 s, each time with a new signed URL
+  (`webrtc` message on the app channel), and after 5 quiet retries shows "camera disconnected" with a countdown
+  retry (while ringing it keeps retrying). A network change triggers a retry at once.
+- Audio: libwebrtc's JavaAudioDeviceModule with its software echo canceller, noise suppression and gain control
+  (hardware AEC when the phone has it and "Echo cancellation" is on). While the microphone is open the door is turned
+  down to 30 %. Android call mode (MODE_IN_COMMUNICATION, loudspeaker) only while an answered call is on.
+- Rendering: `VideoTextureViewRenderer` (a TextureView), so the video can be clipped to the ring screen's round badge
+  and moved over it.
 
-## Security
+## Signed signalling URL
 
-Pairing creates a random 256-bit key, shared by the integration and the phone (in the Android
-Keystore). Both directions use AES-256-GCM with it.
+`/api/webrtc/ws` (AlexxIT/WebRTC >= 3.7) has `requires_auth = False` but rejects any request Home Assistant did not
+authenticate, and checks that the user is active and may read the camera entity (`check_request_permissions`). The
+query must be inside the signed path. Home Assistant signs a path for a refresh token (`async_sign_path`), so the
+integration keeps its own system-generated user, group `system-read-only`, `local_only = False` (the phone connects
+from outside), with one system refresh token. `sign(camera)` returns
+`/api/webrtc/ws?entity=camera.x&authSig=<JWT>`: path and query are part of the signature, valid 5 minutes, checked
+only when the socket opens. The user is created on the first setup and removed with the last intercom.
 
-**Home Assistant to phone.** The notification carries the title, the snapshot and one encrypted blob:
+## The app channel
 
-```json
-{
-  "v": 1,
-  "doorbell": "front_door",
-  "name": "Front door",
-  "issued": 1700000000,
-  "camera": { "host": "…", "user": "…", "password": "…" },
-  "webhook": "…",
-  "replies": [{ "id": 1, "label": "On our way" }],
-  "buttons": [{ "id": 1, "label": "Open gate", "icon": "gate", "hold": true }]
-}
-```
+The app posts sealed messages to a webhook whose id it gets in the package (`local_only = False`). Each carries the
+time and a random id: messages older than 2 minutes or seen in the last 10 are refused. Types: `button`, `answered`,
+`poll` (-> ring state), `webrtc` (-> sealed `{webrtc}`), `snapshot` (-> sealed base64 JPEG). Answers that carry
+anything for the phone are sealed with its key.
 
-Every ring carries the current details, so changing a password or a button needs nothing on the
-phone. Only a new key means pairing again.
+## Formats
 
-**Phone to Home Assistant.** A button can open a gate, so the webhook URL alone must not be enough.
-Messages from the app are encrypted with the same key and carry the time and a random id; the
-integration rejects what it cannot decrypt, what is old, and what it has seen before.
-
-**Network.** Webhooks accept local network calls only. Reolink's own protocols are not encrypted, so
-keep the doorbell on a trusted network and use a VPN from outside.
-
-## Reused work
-
-From [ks-reolink-doorbell-intercom](https://github.com/patrick11994/ks-reolink-doorbell-intercom)
-(Apache-2.0). In a first reading, these have no dependency on Kiosk Satellite:
-
-- `baichuan/` (login, video, talk), `media/`, `talk/`: plain Java.
-- `VideoRenderer`, `AudioRenderer`, `MicCapture`: Android APIs only.
-
-Its call screen and plugin class are tied to Kiosk Satellite and are not reused.
-
-## Repository layout
-
-```
-android/                      the app
-custom_components/reocom/     the integration (HACS expects it here)
-hacs.json
-docs/
-```
-
-HACS only installs from GitHub, so the public release needs a GitHub repository (a mirror is
-enough). APKs are published with its releases.
-
-## Milestones
-
-0. **Prove the speed.** A bare app with one hard-coded doorbell: open, show video, talk.
-1. **The call screen:** talk modes, sound, translations.
-2. **The integration:** add a doorbell, webhook, snapshot, notification.
-3. **Pairing and encryption,** quick options, ring screen, history, "answered", chime control.
-4. **Public release:** HACS metadata, signed APK, setup guide, screenshots.
-
-Milestones 0 to 4 are done in 1.0. The standalone mode above came with 1.1.
-
-## Doorbell user rights
-
-Measured on a real doorbell: playing a recorded reply is refused for a normal user and works for an
-administrator. Changing volumes is assumed to be the same. So the integration, which runs these, needs
-an administrator user. The app's own video and talk work with a normal user (measured: live video, two-way talk and the call screen, all with a normal user).
-That makes two users worth having: an administrator for the integration, and a normal one whose details
-go to the phones in the encrypted package, so a lost phone never holds an administrator password.
-
-## Still open
-
-- What the doorbell does when two phones try to talk at once.
-- A full-screen intent for the ring on a locked phone; for now the ring relies on the Companion app
-  opening the app, or a notification.
+- Pairing code (QR): `wiboxcall1:<phone id>:<base64url key>`.
+- Package: `1.<phone id>.<base64url(nonce + ciphertext + tag)>`, AES-256-GCM, associated data `1.<phone id>`, JSON
+  plaintext. Same format as Reocom, so its fixed test vectors still apply.

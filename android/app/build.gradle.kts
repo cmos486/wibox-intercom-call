@@ -28,6 +28,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        // Phones only (libwebrtc is large): 64-bit ARM and older 32-bit ARM.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     // Release builds are signed with the key in android/signing/ (never committed, see .gitignore): an update only installs over
     // the app when it is signed with the same key, so the key must be kept and backed up. Without it, release stays unsigned.

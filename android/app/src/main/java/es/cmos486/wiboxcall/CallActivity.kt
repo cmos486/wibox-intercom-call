@@ -616,6 +616,7 @@ class CallActivity : Activity() {
         val config = currentConfig ?: return
         showCall()
         failures = 0
+        callStart = 0L  // the call's time counts from the answer, not from the ring
         restartSession(config, true)
         updateButton()
     }
@@ -765,6 +766,7 @@ class CallActivity : Activity() {
         session = null
         connected = false
         needFresh = true
+        roundTrip = -1
         pressed = false; locked = false
         updateButton()
         failures++

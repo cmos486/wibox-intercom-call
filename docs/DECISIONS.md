@@ -1,0 +1,139 @@
+# Decisions
+
+Each entry: the decision, the alternatives, and why. Ask me to revisit any of them.
+
+## Names
+
+- **Decision**: repo `cmos486/wibox-intercom-call`, folder `~/Documents/tmp/wibox-intercom-call`, domain
+  `wibox_intercom_call`, package `es.cmos486.wiboxcall`, app name "WiBox Call", pairing prefix `wiboxcall1`.
+- **Alternatives**: "Wiboxcom" / `app.wiboxcom` (first brief).
+- **Why**: the names you gave in your follow-up message.
+
+## How the app phases were committed
+
+- **Decision**: the integration is one commit (F1+F2), and the app is one commit covering F1 to F4.
+- **Alternatives**: one commit per phase for the app too.
+- **Why**: removing the Baichuan stack and adding WebRTC are both changes to the media code in `CallActivity`. An
+  app that compiles after F1 but has no media would have been throwaway code. The integration did go phase by phase.
+  Each commit was checked: integration tests pass, the app compiles, and the app unit tests pass.
+
+## WebRTC library: io.getstream:stream-webrtc-android 1.3.10 (+ -ui)
+
+- **Alternatives**: building libwebrtc yourself (hours, gigabytes); `org.webrtc:google-webrtc` (abandoned in 2022);
+  `com.dafruits:webrtc` (smaller community).
+- **Why**: a maintained prebuilt libwebrtc on Maven Central (Apache-2.0), with the standard `org.webrtc` API. It also
+  ships `VideoTextureViewRenderer`, a TextureView, which keeps Reocom's round-badge trick (clip and move the video over
+  the ring screen).
+
+## Offer shape: mic sendonly + video recvonly + audio recvonly (not one audio sendrecv)
+
+- **Alternatives**: the brief's "video recvonly, audio sendrecv".
+- **Why**: this is the exact shape of wibox-intercom-video-card, which already works with your go2rtc and WiBox
+  backchannel. One sendrecv line might not map onto the RTSP producer plus the ONVIF backchannel the same way. Not
+  tested on the WiBox: kept the known-good shape.
+
+## Ringing is video-only, answering reconnects with audio
+
+- **Alternatives**: one call from the start, with the mic track disabled and the door audio muted.
+- **Why**: Reocom keeps the door's sound and the microphone off while ringing, so a voice-call stream does not turn
+  the ring down and the mic indicator does not light up. With libwebrtc, an audio transceiver can start the audio
+  device module (playout and recording) as soon as the call connects, even with the track disabled. go2rtc cannot
+  renegotiate, so adding audio later means a new call. The cost: about a second without new frames after you answer.
+  The last frame stays on screen meanwhile. To verify on the phone.
+
+## Signing: a system user in the read-only group
+
+- **Alternatives**: (a) an admin user: works, but too much power; (b) a custom group with a policy for one camera:
+  Home Assistant has no supported API to create groups, and writing `auth` storage by hand is fragile; (c) a long-lived
+  token in the integration options: you would have to make it by hand, and it would be unlimited.
+- **Why**: `async_create_system_user(group_ids=["system-read-only"], local_only=False)` plus one system refresh token.
+  The user cannot change anything, never shows on the login screen, and a signature only opens one path with one
+  query for 5 minutes. AlexxIT 3.7.1 accepts it: the user is active and may read the camera. The user is removed with
+  the last intercom.
+
+## Signature lifetime 5 minutes, renewed over the app channel
+
+- **Why**: the signature is only checked when the socket opens. A ring package is fresh for 90 s; reconnections and
+  late answers get a new one with the `webrtc` message. Short enough that a leaked URL is useless soon after.
+
+## The phones get Home Assistant's external URL (prefer_external)
+
+- **Alternatives**: the internal URL, as in Reocom (VPN use); sending both and trying them in order.
+- **Why**: the requirement is "at home and away without VPN". The external URL (`ha.example.com` behind your reverse
+  proxy) also works from home if the router does NAT loopback or split DNS. If it does not, this is the first thing to
+  change: send both URLs.
+
+## The app webhook accepts requests from outside (local_only=False)
+
+- **Alternatives**: local only (Reocom).
+- **Why**: away from home the app posts through the reverse proxy. Every message is sealed with the phone's key,
+  timestamped and checked for replay, so being reachable gives nothing to someone without a key.
+
+## The snapshot reaches the app over the sealed channel
+
+- **Alternatives**: the notification image URL (needs a Home Assistant login the app does not have); putting it in
+  the package (too big for FCM).
+- **Why**: the app asks with `snapshot` and gets the JPEG sealed. Before taking a new picture, the integration drops
+  the old one, so the app never shows the last ring's picture. The app asks up to 6 times, 1 s apart.
+
+## command_activity first, snapshot afterwards
+
+- **Why**: taking the snapshot can take up to about 2 s (retries for the WiBox's empty first picture). The call screen
+  should not wait for it, and it starts its own video anyway. The notification (with picture) follows.
+
+## Default ring mode "both"
+
+- **Alternatives**: "notify" (Reocom's default).
+- **Why**: the requirement is a real call screen that opens by itself. The notification stays as a fallback for when
+  the Companion lacks "Display over other apps".
+
+## Missed call: one notification, not two
+
+- **Decision**: in modes open_app/both, the app posts the missed call notification and Home Assistant clears its own.
+  In mode notify, Home Assistant replaces the ring notification with "Missed call" plus the picture.
+
+## Only `ringing` starts a ring
+
+- **Alternatives**: also `ring_repeated`.
+- **Why**: the brief says so. A second `ringing` with the same `call_id` is ignored (no second ring); one with a new
+  `call_id` starts a new ring. `ring_repeated` and the other types are ignored.
+
+## No entities
+
+- **Why**: Reocom's entities were all Reolink (volumes, chime, alarms). The WiBox firmware already exposes its own
+  entities over MQTT. The integration has services, events and config/option flows only.
+
+## Echo cancellation on by default
+
+- **Alternatives**: off (Reocom's default, for its own microphone capture).
+- **Why**: libwebrtc's AEC is good and the browser card uses it. The door is also turned down to 30 % while you talk.
+  The setting is kept in the app.
+
+## Updater disabled (Updater.ENABLED = false)
+
+- **Why**: the repository is private, so GitHub answers 404 to the app's anonymous request. The code stays, pointed
+  at the new repo; set `ENABLED = true` if the repo becomes public.
+
+## Manual camera mode removed
+
+- **Why**: it connected to a Reolink by address and login. WebRTC through go2rtc needs Home Assistant's signed proxy,
+  so there is no standalone equivalent.
+
+## Kept from Reocom although not Reolink-specific
+
+- Frigate recording link in the history (optional, off unless set).
+- CallMode (call audio mode with the loudspeaker), ported from patrick11994's Java to Kotlin (Apache-2.0, see NOTICE).
+
+## Build: local SDK and CI
+
+- **Decision**: built locally with Homebrew openjdk@17 and android-commandlinetools (SDK 35). GitHub Actions builds
+  too: `tests.yml` runs the tests and a debug build; `release.yml` attaches an APK to a `v*` tag.
+- The release APK is the **debug build** (debug key) unless signing secrets are set. Android only installs an update
+  over an APK signed with the same key, so before relying on updates, create a release key and add it as secrets
+  (see release.yml). See the report.
+
+## Signalling verification without the doorbell
+
+- **Decision**: `scripts/signalling_check.py` (aiortc) runs the same offer and messages against a local go2rtc
+  (binary, no Docker; Docker was not running). The Kotlin session was also run on an Android emulator against the same
+  go2rtc (see REPORT for what was and was not proven).

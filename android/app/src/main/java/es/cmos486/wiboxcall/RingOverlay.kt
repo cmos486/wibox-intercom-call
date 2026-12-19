@@ -21,7 +21,7 @@ import android.view.animation.LinearInterpolator
 /** Rings expanding from the logo, one after another. */
 private class Waves(context: Context) : View(context) {
     private val d = resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3 * d; color = 0xFF03A9F4.toInt() }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3 * d; color = 0xFF2E7D32.toInt() }
     private var t = 0f
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 2600
@@ -73,7 +73,7 @@ class RingOverlay(context: Context) : FrameLayout(context) {
     private var shake: ObjectAnimator? = null
 
     init {
-        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF0B2A3D.toInt(), 0xFF0E1014.toInt(), 0xFF0E1014.toInt()))
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF0F2A17.toInt(), 0xFF0E1014.toInt(), 0xFF0E1014.toInt()))
         logo.setImageDrawable(ringLogo(context))
         val logoBox = FrameLayout(context).apply {
             addView(waves, LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -141,7 +141,7 @@ class RingOverlay(context: Context) : FrameLayout(context) {
 
     /** The logo on its blue disc, as in the app icon. */
     private fun ringLogo(context: Context): android.graphics.drawable.Drawable {
-        val disc = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF03A9F4.toInt()) }
+        val disc = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF2E7D32.toInt()) }
         val glyph = context.getDrawable(R.drawable.ic_launcher_foreground)!!
         return android.graphics.drawable.LayerDrawable(arrayOf(disc, glyph))
     }
