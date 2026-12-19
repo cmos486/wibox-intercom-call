@@ -141,6 +141,14 @@ python3 scripts/signalling_check.py --help                   # WebRTC signalling
 
 Design notes: [docs/DESIGN.md](docs/DESIGN.md). Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Status and test report: [docs/REPORT.md](docs/REPORT.md).
 
+## WiBox family
+
+Three projects, one origin, same icon family:
+
+- [wibox-media](https://github.com/cmos486/wibox-media): firmware for the Fermax WiBox module: SIP, RTSP video with audio backchannel, MQTT entities for Home Assistant.
+- [wibox-intercom-video-card](https://github.com/cmos486/wibox-intercom-video-card): Home Assistant dashboard card: live WebRTC video, two-way audio and the door button.
+- **wibox-intercom-call** (this project): Home Assistant integration and Android app: the door rings on your phone like a call.
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
