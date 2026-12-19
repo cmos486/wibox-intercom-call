@@ -1,0 +1,139 @@
+name: Canary
+
+# Capa 2: a real Home Assistant + AlexxIT/WebRTC + go2rtc (synthetic source) in Docker; the integration's signed
+# signalling URL is checked with scripts/signalling_check.py (the app's offer, answer, media). See docs/CI.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      ha_version:
+        description: Home Assistant image tag (empty = stable)
+        default: ""
+      webrtc_version:
+        description: AlexxIT/WebRTC tag (empty = latest release)
+        default: ""
+      go2rtc_version:
+        description: AlexxIT/go2rtc tag (empty = latest release)
+        default: ""
+      upstream_issue:
+        description: Upstream issue that started this run (set by the upstream watch)
+        default: ""
+      upstream:
+        description: Upstream release that started this run, e.g. "AlexxIT/WebRTC v3.7.1"
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: canary-${{ github.ref }}-${{ inputs.upstream || 'default' }}
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    name: Signalling through Home Assistant
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      reason: ${{ steps.reason.outputs.reason }}
+    env:
+      WORK: ${{ github.workspace }}/.canary
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install aiortc websockets
+      - name: Start Home Assistant, AlexxIT/WebRTC and go2rtc
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HA_VERSION: ${{ inputs.ha_version }}
+          WEBRTC_VERSION: ${{ inputs.webrtc_version }}
+          GO2RTC_VERSION: ${{ inputs.go2rtc_version }}
+          EXTRA_COMPONENTS: custom_components/wibox_intercom_call ci/canary/wibox_canary
+          EXTRA_CONFIG: "wibox_canary:"
+        run: bash ci/env/up.sh
+      - name: Canary (signed URL from the integration, signalling_check.py)
+        run: python ci/canary/call_canary.py "$WORK"
+      - name: Failure reason
+        id: reason
+        if: failure()
+        run: |
+          reason="$(head -1 "$WORK/reason.txt" 2>/dev/null || echo "test environment did not start")"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+      - name: Collect logs
+        if: always()
+        run: bash ci/env/down.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: canary-logs
+          path: |
+            .canary/logs
+            .canary/artifacts
+            .canary/versions.json
+            .canary/reason.txt
+          if-no-files-found: ignore
+          retention-days: 14
+          include-hidden-files: true
+
+  report:
+    name: Report the failure
+    needs: canary
+    if: failure() && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      issue: ${{ steps.issue.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open or update the "Canary failed" issue
+        id: issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REASON: ${{ needs.canary.outputs.reason || 'unknown' }}
+          UPSTREAM: ${{ inputs.upstream }}
+          UPSTREAM_ISSUE: ${{ inputs.upstream_issue }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python ci/github/issues.py label canary d93f0b "The compatibility canary failed"
+          {
+            echo "The canary failed: **$REASON**."
+            echo
+            echo "- Run: $RUN_URL (logs and captures in the \`canary-logs\` artifact)"
+            echo "- Event: ${{ github.event_name }} on \`${{ github.ref_name }}\` (${{ github.sha }})"
+            if [ -n "$UPSTREAM" ]; then echo "- Started by the upstream release $UPSTREAM (#$UPSTREAM_ISSUE)"; fi
+            echo
+            echo "Versions are in \`versions.json\` inside the artifact. See docs/CI.md."
+          } > body.md
+          echo "number=$(python ci/github/issues.py upsert "Canary failed: $REASON" canary body.md)" >> "$GITHUB_OUTPUT"
+
+  fix:
+    name: Proposed fix (Claude)
+    needs: [canary, report]
+    if: failure() && inputs.upstream_issue != ''
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    uses: ./.github/workflows/claude-fix.yml
+    with:
+      upstream_issue: ${{ inputs.upstream_issue }}
+      upstream: ${{ inputs.upstream }}
+      canary_issue: ${{ needs.report.outputs.issue }}
+      run_id: ${{ github.run_id }}
+    secrets: inherit

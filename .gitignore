@@ -2,3 +2,8 @@ __pycache__/
 .pytest_cache/
 *.pyc
 .venv/
+
+# CI canary work directories
+.canary/
+.canary-fix/
+.fix-input/

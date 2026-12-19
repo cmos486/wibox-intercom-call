@@ -1,0 +1,23 @@
+# Test environment for the canaries: Home Assistant + go2rtc with a synthetic source. Nothing here talks to a real
+# intercom. Started by up.sh, which fills ${WORK} (config dir) and the versions.
+name: wibox-canary
+services:
+  go2rtc:
+    image: alexxit/go2rtc:${GO2RTC_TAG}
+    volumes:
+      - ${WORK}/go2rtc.yaml:/config/go2rtc.yaml:ro
+    ports:
+      - "127.0.0.1:1984:1984"
+      - "127.0.0.1:8554:8554"
+      - "8555:8555/tcp"
+      - "8555:8555/udp"
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:${HA_VERSION}
+    volumes:
+      - ${WORK}/config:/config
+    environment:
+      TZ: UTC
+    ports:
+      - "127.0.0.1:8123:8123"
+    depends_on:
+      - go2rtc

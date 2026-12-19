@@ -1,0 +1,9 @@
+# Home Assistant for the canaries (no real devices).
+default_config:
+
+logger:
+  default: warning
+  logs:
+    custom_components: debug
+    homeassistant.components.http: info
+    homeassistant.components.generic: info

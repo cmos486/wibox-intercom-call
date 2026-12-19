@@ -1,0 +1,131 @@
+name: Claude fix
+
+# Capa 3: only when the canary failed on a new upstream release. Claude gets the canary logs and the upstream diff,
+# fixes the repository and runs the tests and the canary; this workflow then opens a PR. Never merges, never releases.
+# Once per upstream version (label claude-fix-attempted on the upstream issue). Skipped, with a warning, without the
+# ANTHROPIC_API_KEY secret. See docs/CI.md.
+on:
+  workflow_call:
+    inputs:
+      upstream_issue: {type: string, required: true}
+      upstream: {type: string, required: true}
+      canary_issue: {type: string, required: false, default: ""}
+      run_id: {type: string, required: true}
+  workflow_dispatch:
+    inputs:
+      upstream_issue:
+        description: Upstream issue number (its body holds the diff)
+        required: true
+      upstream:
+        description: Upstream release, e.g. "AlexxIT/WebRTC v3.7.1"
+        required: true
+      canary_issue:
+        description: The "Canary failed" issue number (optional)
+        default: ""
+      run_id:
+        description: Id of the failed canary run (its canary-logs artifact is used)
+        required: true
+
+permissions: {}
+
+jobs:
+  fix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write        # push the fix branch
+      pull-requests: write   # open the PR
+      issues: write          # label and comment the issues
+      actions: write         # read the canary logs, start the canary on the branch
+    env:
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      UPSTREAM: ${{ inputs.upstream }}
+      UPSTREAM_ISSUE: ${{ inputs.upstream_issue }}
+      CANARY_ISSUE: ${{ inputs.canary_issue }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - name: Needs the ANTHROPIC_API_KEY secret
+        if: env.HAS_KEY != 'true'
+        run: echo "::warning title=Claude fix skipped::The ANTHROPIC_API_KEY secret is not set (see docs/CI.md), so no fix is proposed for $UPSTREAM."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.HAS_KEY == 'true'
+        with:
+          fetch-depth: 0
+      - name: Once per upstream version
+        id: once
+        if: env.HAS_KEY == 'true'
+        run: |
+          python3 ci/github/issues.py label claude-fix-attempted 5319e7 "Claude already proposed a fix for this upstream version"
+          if python3 ci/github/issues.py has-label "$UPSTREAM_ISSUE" claude-fix-attempted; then
+            echo "::notice::A fix was already attempted for $UPSTREAM (#$UPSTREAM_ISSUE): not again."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            python3 ci/github/issues.py add-label "$UPSTREAM_ISSUE" claude-fix-attempted
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.once.outputs.go == 'true'
+        with:
+          python-version: "3.14"
+      - name: Inputs for Claude (canary logs, upstream diff) and test tools
+        if: steps.once.outputs.go == 'true'
+        run: |
+          mkdir -p .fix-input
+          gh run download "$RUN_ID" -n canary-logs -D .fix-input/canary-logs || echo "no canary logs" > .fix-input/canary-logs.missing
+          gh issue view "$UPSTREAM_ISSUE" --json title,body -q '"# " + .title + "\n\n" + .body' > .fix-input/upstream.md
+          pip install -r requirements-dev.txt aiortc websockets
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        if: steps.once.outputs.go == 'true'
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          claude_args: "--max-turns 80 --allowedTools Bash,Read,Edit,Write,Glob,Grep"
+          prompt: |
+            The compatibility canary of this repository (wibox-intercom-call, a Home Assistant integration plus an
+            Android app) failed after a new upstream release: ${{ inputs.upstream }}.
+            Inputs: .fix-input/upstream.md (the diff of the upstream files this repository depends on) and
+            .fix-input/canary-logs/ (reason.txt, artifacts/signalling.log, logs/home-assistant.log, logs/go2rtc.log,
+            versions.json). How the canary works: docs/CI.md.
+            Task: find why it fails and fix this repository so it works with the new upstream version (and, if it can be
+            kept, with the previous one). Follow docs/DECISIONS.md and add an entry there for the change. Code and
+            comments in ASCII.
+            Check your fix:
+              - pytest -q
+              - the canary: WORK=$PWD/.canary-fix <VERSION_VAR>=<version> EXTRA_COMPONENTS="custom_components/wibox_intercom_call ci/canary/wibox_canary" EXTRA_CONFIG="wibox_canary:" bash ci/env/up.sh && python ci/canary/call_canary.py $PWD/.canary-fix; bash ci/env/down.sh
+                (VERSION_VAR is HA_VERSION, WEBRTC_VERSION or GO2RTC_VERSION, as in versions.json)
+            Do not commit, push, tag or release: leave the changes in the working tree; the workflow opens the PR.
+            Do not touch .github/workflows. If you cannot fix it, explain why in .fix-input/notes.md and change nothing else.
+            Always write a short summary for the PR in .fix-input/notes.md.
+      - name: Open the PR (never merged here)
+        if: steps.once.outputs.go == 'true'
+        run: |
+          rm -rf .canary-fix
+          if git diff --quiet -- . ':!.fix-input'; then
+            msg="Claude did not change anything for $UPSTREAM."
+            [ -f .fix-input/notes.md ] && msg="$msg
+
+          $(cat .fix-input/notes.md)"
+            gh issue comment "$UPSTREAM_ISSUE" --body "$msg"
+            exit 0
+          fi
+          slug="$(echo "$UPSTREAM" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9.' '-' | sed 's/-*$//')"
+          branch="fix/compat-$slug"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -A -- . ':!.fix-input'
+          git commit -q -m "fix: compat with $UPSTREAM" -m "Proposed by the Claude fix workflow after the canary failed (run $RUN_ID)." -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+          git push -q origin "$branch"
+          {
+            echo "Proposed fix after the canary failed on **$UPSTREAM** (#$UPSTREAM_ISSUE${CANARY_ISSUE:+, #$CANARY_ISSUE})."
+            echo
+            cat .fix-input/notes.md 2>/dev/null || true
+            echo
+            echo "Not merged automatically: review it. The canary was started on this branch (Actions > Canary)."
+          } > pr.md
+          url="$(gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" --title "fix: compat with $UPSTREAM" --body-file pr.md)"
+          gh workflow run canary.yml --ref "$branch"
+          gh issue comment "$UPSTREAM_ISSUE" --body "Proposed fix: $url"
+          [ -n "$CANARY_ISSUE" ] && gh issue comment "$CANARY_ISSUE" --body "Proposed fix: $url" || true

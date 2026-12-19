@@ -1,0 +1,15 @@
+# A synthetic intercom: H.264 test pattern + a PCMA tone, served over RTSP (rtsp://go2rtc:8554/test) and WebRTC.
+api:
+  listen: ":1984"
+streams:
+  test:
+    - "ffmpeg:virtual?video=testsrc&size=640x480#video=h264"
+    - "exec:ffmpeg -hide_banner -v error -re -f lavfi -i sine=frequency=440:sample_rate=8000 -c:a pcm_alaw -ar 8000 -ac 1 -f nut -write_index 0 -"
+rtsp:
+  listen: ":8554"
+webrtc:
+  listen: ":8555"
+  candidates:
+    - 127.0.0.1:8555
+log:
+  level: info
