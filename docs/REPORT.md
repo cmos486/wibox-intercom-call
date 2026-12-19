@@ -157,3 +157,12 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
   app unit tests and the build pass.
 - **Not checked**: themed icons on a real launcher (the monochrome layer was only viewed as an image); how Home
   Assistant shows the brand files (not looked at in a real Home Assistant).
+
+## v0.1.4: simplified icon for small sizes
+
+- The 48 px glyphs could not be told apart. New simplified variant for 64 px and below, also used for Home
+  Assistant's `icon.png` / `icon@2x.png` and the notification small icon (see DECISIONS). The launcher icon and the
+  HA logo keep the detailed drawing.
+- **Checked**: the three icons side by side at real 48 px (detailed vs simplified), the HA icon scaled to 48 px, the
+  notification icon; `preview.png` regenerated (now also showing the simplified variant at 128 px). App build and
+  tests pass. No code changes.

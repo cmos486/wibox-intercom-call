@@ -196,3 +196,15 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   pipeline (`docs/brand/build.py`: rsvg-convert + ImageMagick) for every output, no hand-made SVG to VectorDrawable
   conversion. `docs/art/make_art.py` no longer writes the launcher icon.
 - **Handset glyph**: the Material Design "phone" path (Apache-2.0, like the rest of the in-app art).
+
+## Icons: a simplified variant for 64 px and below (v0.1.4)
+
+- **Decision**: `template-small.svg` with the module as a plain silhouette, a badge of about 55 % of the icon and a
+  thick glyph without fine details (`glyphs/<project>-small.svg`). Used for the 64 and 48 px exports, the preview's
+  48 px column, the Android notification icon (24 dp), and **Home Assistant's `icon.png` / `icon@2x.png`**. The
+  detailed icon stays for the logo, the 128 px and larger exports and the Android launcher (drawn at 48 dp = 96 to
+  192 px on real screens).
+- **Why for HA's icon**: Home Assistant shows the integration icon at about 40 to 48 px; side by side at 48 px the
+  detailed glyphs (chip, screen, door) blur together and the simplified ones stay distinct.
+- **Alternatives**: one icon for every size (v0.1.3: the glyphs were indistinguishable at 48 px); simplifying the
+  only icon (loses the module's details at large sizes).

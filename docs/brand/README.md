@@ -33,24 +33,35 @@ joins. Tile corner radius 112 px at 512.
 2. `module`: the WiBox drawn simply: a slightly tall rounded box with depth, Wi-Fi mark, LED, slider button and vents.
 3. `glyph`: the amber badge (centre 352,352, radius 114) and, at `<!--GLYPH-->`, the project's glyph.
 
+### Simplified variant (`template-small.svg`, 64 px and below)
+
+At 48 px the detailed glyphs look alike. Small sizes use a variant with the same palette and layers: the module as a
+plain silhouette (no Wi-Fi, LED, button or vents), a larger badge (centre 316,316, radius 150, about 55 % of the
+icon, 20 px outline) and a thick glyph without fine details from `glyphs/<project>-small.svg` (strokes 18 to 22 px,
+inside a radius-96 area around 316,316).
+
 ## Sizes produced (`out/<project>/`)
 
-- `icon.svg`, `icon-512/256/128/48.png`: the full icon.
+- `icon.svg`, `icon-512/256/128/64/48.png`: the full icon; 64 and 48 are rendered from the simplified variant.
+- `icon-small.svg`, `mark-small.svg`, `icon-small-512/256/128.png`: the simplified variant at larger sizes, for places
+  that display the icon small.
 - `mark.svg`, `mark-*.png`: without the tile, transparent.
 - `mono-*.png`: one-colour silhouette of the mark (ink details become holes) for Android themed icons and
   notification icons.
-- `build.py <project> --ha DIR`: Home Assistant brand files `icon.png` (256), `icon@2x.png` (512), `logo.png` (256),
-  `logo@2x.png` (512, the transparent mark). No `dark_*` files: the tile works on both themes.
+- `build.py <project> --ha DIR`: Home Assistant brand files `icon.png` (256) and `icon@2x.png` (512) from the
+  **simplified** variant (Home Assistant shows the icon at about 40 to 48 px, where it reads better), `logo.png` (256)
+  and `logo@2x.png` (512) from the detailed transparent mark. No `dark_*` files: the tile works on both themes.
 - `build.py <project> --android RES`: adaptive launcher layers per density (108 dp; the mark drawn at 72 dp so it
-  stays in the 66 dp safe zone), the monochrome layer, legacy square and round 48 dp icons, and `drawable-*/ic_stat_wibox.png` (24 dp
-  notification icon). The background colour is the tile colour, set in the app's resources.
+  stays in the 66 dp safe zone), the monochrome layer, legacy square and round 48 dp icons (detailed: a launcher draws them at 48 dp,
+  i.e. 96 to 192 px), and `drawable-*/ic_stat_wibox.png` (24 dp notification icon, from the simplified variant). The background colour is the tile colour, set in the app's resources.
 
 ## Regenerate
 
 Needs `rsvg-convert` (librsvg) and ImageMagick 7 (`magick`); Python standard library only.
 
 ```
-python3 build.py              # all glyphs -> out/, and preview.png (512, 128 and 48 px on light and dark)
+python3 build.py              # all glyphs -> out/, and preview.png (512, 128 and 48 px on light and dark,
+                              # plus the simplified variant at 128 px)
 ```
 
 ## A new project
@@ -58,5 +69,6 @@ python3 build.py              # all glyphs -> out/, and preview.png (512, 128 an
 1. Draw its glyph in `glyphs/<name>.svg`: one `<g>` with plain shapes in the palette above, inside a circle of radius
    64 around (352, 352) (the template shows that circle as a guide; the badge shows the glyph at 1.12x). Ink outlines
    9 to 12 px, light fills `#F7F5F0`, solid parts in ink. Keep it to two or three shapes so it reads at 48 px.
-2. `python3 build.py <name>` and check `preview.png` and `out/<name>/icon-48.png` at real size.
-3. Copy `template.svg`, `build.py`, `glyphs/<name>.svg` and this README into the new repo's `docs/brand/`.
+2. Draw `glyphs/<name>-small.svg` too: the same idea in two thick shapes, for `template-small.svg`.
+3. `python3 build.py <name>` and check `preview.png` and `out/<name>/icon-48.png` at real size.
+4. Copy `template.svg`, `template-small.svg`, `build.py`, `glyphs/<name>*.svg` and this README into the new repo's `docs/brand/`.
