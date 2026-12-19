@@ -312,3 +312,22 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   `rtsp_intercom_line_max_seconds` - 30 (replaces the v0.1.8 advice of raising the firmware value).
 - An intercom whose options were already saved in v0.1.8 keeps the value saved then (180 if the default was kept):
   change it in Configure > Phones and settings.
+
+## Compatibility CI: canary, upstream watch, proposed fixes (CI only, no release)
+
+- **Shared toolkit**: the Docker environment, its API setup, the upstream watch and the issue helpers live in `ci/` here
+  and the card checks them out at a pinned commit. Alternatives: a reusable workflow (it cannot run the card's own
+  Playwright step inside the same job as the environment) or a copy in each repository (two copies drift).
+- **Watch state in a pinned issue** ("Upstream versions (state)"), not in a committed file: the watch then never pushes
+  to `main`, and the state is easy to edit by hand to replay a version.
+- **The signed URL comes from a CI-only helper component** (`ci/canary/wibox_canary`) that calls the integration's own
+  `Signer`: no test endpoint in the shipped integration, and the same user, token and signing as the app gets. Setting
+  up a full intercom entry would need the WiBox firmware's entities.
+- **Home Assistant**: only `stable` by default (an older version by hand with `ha_version`). A second version doubles
+  the run for little: the API the canary uses changed rarely. Can be turned into a matrix later.
+- **Proposed fixes**: Claude only edits and tests; the workflow commits as `github-actions[bot]` and opens the PR, so
+  the title, the branch and "never merge" are fixed in the workflow, not left to the model. One attempt per upstream
+  version (label `claude-fix-attempted`). Skipped with a warning without `ANTHROPIC_API_KEY`.
+- **Actions pinned by commit** in the new workflows (checkout v7.0.1, setup-python v7.1.0, upload-artifact v7.0.2,
+  claude-code-action v1.0.298); permissions are set per job, the workflow default is none. The older workflows
+  (tests, validate, release) are left as they were.
