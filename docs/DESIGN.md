@@ -84,7 +84,7 @@ never touched the stream. `liveRing` is an intercom option sent in the package (
 A call must not hold the line either. The app closes the WebRTC session (signalling WebSocket and PeerConnection, so
 go2rtc drops its consumer and stops pulling the RTSP stream) whenever nobody can be on the call:
 
-- **Maximum call length** (`maxCall` in the package, intercom option, default 180 s, 30-600): 10 s before it a bar says
+- **Maximum call length** (`maxCall` in the package, intercom option, default 150 s, 30-600): 10 s before it a bar says
   "The call ends in N s" with one "Keep going" that starts the count again; at the limit the app hangs up and shows
   "Call again". Quiet reconnects within a call do not restart the count.
 - **Screen left** (`onStop`: background, screen off, lock): hung up at once, and called again when the screen comes
@@ -94,8 +94,9 @@ go2rtc drops its consumer and stops pulling the RTSP stream) whenever nobody can
   session; if the process is killed, the sockets die with it and go2rtc drops the consumer when the connection times out.
 
 The firmware has its own safety net, `rtsp_intercom_line_max_seconds` (wibox-media `sip_media.conf`, default 180): a
-viewer that stays connected longer loses the bus line, which stays off until every client has disconnected. Set it a
-little **above** the app's maximum call length (recommended: maximum call length + 30 s, so 210 s with the defaults):
+viewer that stays connected longer loses the bus line, which stays off until every client has disconnected.
+Leave the firmware as it is and set the app's maximum call length 30 s **under** it (recommended: maximum call length =
+`rtsp_intercom_line_max_seconds` - 30, so 150 s with the firmware default of 180, which is the app's default):
 the app then always hangs up first, cleanly, and the firmware only steps in for a viewer that is not this app (a
 dashboard card) or a phone that vanished without closing. With the firmware value below the app's, a long call loses
 the door's audio and the microphone before the app's warning.

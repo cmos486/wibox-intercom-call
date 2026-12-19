@@ -47,7 +47,7 @@
         "data_description": {
           "live_ring": "Apagado: el m\u00f3vil que suena muestra solo la foto y la videollamada empieza al contestar. Encendido: v\u00eddeo en directo mientras suena. Aviso: con el firmware wibox-media un visor de v\u00eddeo puede ocupar la l\u00ednea del bus del portero e impedir contestar desde el monitor f\u00edsico de casa.",
           "ring_mode": "Para 'Abrir la app' y 'Ambos', en cada m\u00f3vil: Ajustes de Android > Aplicaciones > Home Assistant > Mostrar sobre otras apps debe estar permitido.",
-          "max_call_seconds": "La app cuelga pasado este tiempo (avisa 10 segundos antes y permite un \u00abSeguir\u00bb), para que una llamada olvidada no ocupe el bus del portero. Deja rtsp_intercom_line_max_seconds del firmware un poco por encima."
+          "max_call_seconds": "La app cuelga pasado este tiempo (avisa 10 segundos antes y permite un \u00abSeguir\u00bb), para que una llamada olvidada no ocupe el bus del portero. D\u00e9jala 30 segundos por debajo de rtsp_intercom_line_max_seconds del firmware (180 por defecto, de ah\u00ed 150)."
         }
       },
       "quick": {

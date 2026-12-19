@@ -123,16 +123,16 @@ audio stays silent for 6 seconds is started again automatically, once.
 ### Call length and the intercom bus
 
 A call holds the intercom's bus line while it is open, so the app hangs up by itself: after the **maximum call
-length** set in Home Assistant (default 180 s, warning 10 s before, with one "Keep going"), when the screen is left
+length** set in Home Assistant (default 150 s, warning 10 s before, with one "Keep going"), when the screen is left
 (background, screen off; it calls again when you come back), and after 20 s without network. With the wibox-media
-firmware, set `rtsp_intercom_line_max_seconds` a little above the maximum call length (recommended: + 30 s, so 210 with
-the defaults) as a safety net for other viewers. See `docs/DESIGN.md`, "The intercom bus".
+firmware, keep the maximum call length 30 s under its `rtsp_intercom_line_max_seconds` (firmware default 180, so the
+app's default is 150): the app always hangs up first, and the firmware stays the safety net for other viewers. See `docs/DESIGN.md`, "The intercom bus".
 
 ## Settings (Configure in Home Assistant)
 
 - **Phones and settings**: phones to ring; how to alert phones without their own choice from pairing (open the app,
   notification, both: default both); missed
-  after N seconds; **maximum call length** (default 180 s, 30-600: the app hangs up after it); **live video while ringing** (default off: the ringing phone shows the snapshot and the video starts
+  after N seconds; **maximum call length** (default 150 s, 30-600: the app hangs up after it); **live video while ringing** (default off: the ringing phone shows the snapshot and the video starts
   when you answer. Turning it on gives live video while it rings, but with wibox-media a video viewer can hold the
   intercom bus line and stop the indoor monitor from answering); ICE servers (default `stun:stun.cloudflare.com:3478`); an optional image entity used for the
   snapshot when the camera gives none; optional Frigate address and camera for the recording link in the history.

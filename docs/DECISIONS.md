@@ -296,3 +296,19 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   (not needed: the person looks at the phone).
 - A screen that opens after the 10 s still records "it works" (the latest fact wins); the test button works without
   the Home Assistant app installed, and then fails, which is the right answer.
+
+## Normal releases from v0.2.0 (v0.2.0)
+
+- **Decision**: v0.2.0 is the first stable release, published as a normal release marked Latest; from now on releases
+  are normal, and pre-releases only when asked for something experimental. The release workflow creates the release
+  with `--latest`. Reason: HACS lists versions only from normal releases (with only pre-releases it shows commits).
+- The app's updater reads GitHub's release list (not `/releases/latest`), skipping only drafts, so it takes normal
+  releases and pre-releases alike (unit test with a normal release after pre-releases; checked against the live list).
+
+## Maximum call length 150 s by default, firmware untouched (v0.2.0)
+
+- **Decision**: the firmware keeps `rtsp_intercom_line_max_seconds` at its default 180; the app's default maximum call
+  length becomes 150 s, so the app always hangs up first. Recommendation in README and DESIGN: maximum call length =
+  `rtsp_intercom_line_max_seconds` - 30 (replaces the v0.1.8 advice of raising the firmware value).
+- An intercom whose options were already saved in v0.1.8 keeps the value saved then (180 if the default was kept):
+  change it in Configure > Phones and settings.

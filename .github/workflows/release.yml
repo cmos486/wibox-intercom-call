@@ -44,7 +44,7 @@ jobs:
         run: |
           name="wiboxcall-${GITHUB_REF_NAME#v}.apk"
           mv wiboxcall.apk "$name"
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --prerelease --title "$GITHUB_REF_NAME" --notes "Pre-release."
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --latest --title "$GITHUB_REF_NAME" --notes "Release."
           gh release upload "$GITHUB_REF_NAME" "$name" --clobber
       - uses: actions/upload-artifact@v4
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

@@ -627,7 +627,7 @@ async def test_the_maximum_call_length_goes_in_the_package(hass: HomeAssistant) 
     entry, calls, keys = await _paired(hass)
     fire(hass, "ringing", "call-1")
     await hass.async_block_till_done()
-    assert json.loads(open_package(keys["mobile_app_phone"][1], _blob(calls["mobile_app_phone"][0])))["maxCall"] == 180  # default
+    assert json.loads(open_package(keys["mobile_app_phone"][1], _blob(calls["mobile_app_phone"][0])))["maxCall"] == 150  # default
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "settings"})
     limit = next(k for k in result["data_schema"].schema if str(k) == "max_call_seconds")

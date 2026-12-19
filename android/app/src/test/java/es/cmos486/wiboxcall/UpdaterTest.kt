@@ -64,4 +64,18 @@ class UpdaterTest {
         assertEquals("$base/download/v0.2.0/wiboxcall-0.2.0.apk", r.apkUrl)
         assertNull(Updater.parseList("[]"))
     }
+
+    @Test fun aNormalReleaseAfterPreReleasesIsPicked() {
+        // From v0.2.0 releases are normal ("Latest"); the list holds both kinds.
+        val base = "https://github.com/cmos486/wibox-intercom-call/releases"
+        val json = """[
+            {"tag_name":"v0.2.0","draft":false,"prerelease":false,"body":"stable","html_url":"$base/tag/v0.2.0",
+             "assets":[{"name":"wiboxcall-0.2.0.apk","browser_download_url":"$base/download/v0.2.0/wiboxcall-0.2.0.apk"}]},
+            {"tag_name":"v0.1.8","draft":false,"prerelease":true,"body":"","html_url":"$base/tag/v0.1.8","assets":[]}
+        ]"""
+        val r = Updater.parseList(json)!!
+        assertEquals("0.2.0", r.version)
+        assertEquals("$base/download/v0.2.0/wiboxcall-0.2.0.apk", r.apkUrl)
+        assertTrue(Updater.isNewer(r.version, "0.1.8"))
+    }
 }

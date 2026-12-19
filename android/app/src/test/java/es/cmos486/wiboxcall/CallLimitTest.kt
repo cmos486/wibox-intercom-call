@@ -16,7 +16,7 @@ class CallLimitTest {
     }
 
     @Test fun theLimitFromHomeAssistantIsKeptInRange() {
-        assertEquals(180, CallLimit.clamp(0))  // an older package without "maxCall"
+        assertEquals(150, CallLimit.clamp(0))  // an older package without "maxCall"
         assertEquals(30, CallLimit.clamp(5))
         assertEquals(600, CallLimit.clamp(9999))
         assertEquals(90, CallLimit.clamp(90))
@@ -25,7 +25,7 @@ class CallLimitTest {
     @Test fun thePackageCarriesTheLimit() {
         val json = """{"doorbell":"d","name":"Door","maxCall":90}""".toByteArray()
         assertEquals(90, CameraConfig.fromPackageJson(json).maxCall)
-        assertEquals(180, CameraConfig.fromPackageJson("""{"doorbell":"d","name":"Door"}""".toByteArray()).maxCall)
+        assertEquals(150, CameraConfig.fromPackageJson("""{"doorbell":"d","name":"Door"}""".toByteArray()).maxCall)
     }
 
     @Test fun onlyARecentProbeCounts() {

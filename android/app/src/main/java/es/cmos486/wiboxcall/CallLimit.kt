@@ -6,7 +6,7 @@ package es.cmos486.wiboxcall
  */
 object CallLimit {
     const val WARN_SECONDS = 10
-    const val DEFAULT_SECONDS = 180
+    const val DEFAULT_SECONDS = 150
     const val MIN_SECONDS = 30
     const val MAX_SECONDS = 600
 

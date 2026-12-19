@@ -47,7 +47,7 @@
         "data_description": {
           "live_ring": "Apagat: el m\u00f2bil que sona mostra nom\u00e9s la foto i la videotrucada comen\u00e7a en respondre. Enc\u00e8s: v\u00eddeo en directe mentre sona. Av\u00eds: amb el firmware wibox-media un visor de v\u00eddeo pot ocupar la l\u00ednia del bus del porter i impedir respondre des del monitor f\u00edsic de casa.",
           "ring_mode": "Per a 'Obrir l'app' i 'Tots dos', a cada m\u00f2bil: Configuraci\u00f3 d'Android > Aplicacions > Home Assistant > Mostra sobre altres apps ha d'estar perm\u00e8s.",
-          "max_call_seconds": "L\u2019app penja passat aquest temps (avisa 10 segons abans i permet un \u00abContinua\u00bb), perqu\u00e8 una trucada oblidada no ocupi el bus del porter. Deixa rtsp_intercom_line_max_seconds del firmware una mica per sobre."
+          "max_call_seconds": "L\u2019app penja passat aquest temps (avisa 10 segons abans i permet un \u00abContinua\u00bb), perqu\u00e8 una trucada oblidada no ocupi el bus del porter. Deixa-la 30 segons per sota de rtsp_intercom_line_max_seconds del firmware (180 per defecte, d\u2019aqu\u00ed 150)."
         }
       },
       "quick": {

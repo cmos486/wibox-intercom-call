@@ -231,3 +231,11 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
   (older integration): the banner says the integration must be updated, and the last result is kept.
 - **Not tested**: the whole test through a real Home Assistant (needs this integration version installed, not done on
   the production Home Assistant), and the call limit on the real phone.
+
+## v0.2.0: first stable release
+
+- Normal release (Latest) so HACS shows versions; the release workflow now creates normal releases.
+- Maximum call length default 150 s (firmware `rtsp_intercom_line_max_seconds` stays 180); README/DESIGN recommend
+  maximum call length = firmware value - 30.
+- **Tested**: 48 integration tests, 39 app unit tests (new: the updater picks a normal release after pre-releases);
+  the live GitHub release list after publishing (see the release check below).
