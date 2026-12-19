@@ -238,4 +238,7 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
 - Maximum call length default 150 s (firmware `rtsp_intercom_line_max_seconds` stays 180); README/DESIGN recommend
   maximum call length = firmware value - 30.
 - **Tested**: 48 integration tests, 39 app unit tests (new: the updater picks a normal release after pre-releases);
-  the live GitHub release list after publishing (see the release check below).
+  after publishing, GitHub's `/releases/latest` is v0.2.0 (normal, not pre-release) and the updater's rule (newest
+  non-draft release from `/releases?per_page=10`) applied to the live list picks v0.2.0 with
+  `.../download/v0.2.0/wiboxcall-0.2.0.apk`.
+- **Not tested**: the update prompt on the real phone (0.1.8 installed; not connected over USB at release time).
