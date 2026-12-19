@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- A dark theme without the system's header bar: each screen draws its own. -->
-    <style name="Theme.Reocom" parent="android:Theme.DeviceDefault.NoActionBar">
+    <style name="Theme.WiboxCall" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>

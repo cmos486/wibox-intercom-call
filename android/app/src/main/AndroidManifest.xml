@@ -7,9 +7,13 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/Theme.Reocom" android:usesCleartextTraffic="true">
+    <!-- To see whether the Home Assistant app may open this one ("Display over other apps"). -->
+    <queries>
+        <package android:name="io.homeassistant.companion.android" />
+        <package android:name="io.homeassistant.companion.android.minimal" />
+    </queries>
+    <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/Theme.WiboxCall" android:usesCleartextTraffic="true">
         <activity android:name=".PairActivity" android:exported="false" />
-        <activity android:name=".ManualCameraActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".PortraitCapture" android:exported="false" android:screenOrientation="portrait" android:stateNotNeeded="true" android:theme="@style/zxing_CaptureTheme" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".InfoActivity" android:exported="false" />
