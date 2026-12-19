@@ -91,6 +91,16 @@ def main(work: str) -> None:
         time.sleep(1)
     if camera is None:
         raise SystemExit("no camera entity after the Generic Camera flow")
+    # The image tag may be "stable": record the version that actually ran.
+    versions_file = f"{work}/versions.json"
+    try:
+        with open(versions_file) as f:
+            versions = json.load(f)
+        versions["ha"] = call("GET", "/api/config", token=token)["version"]
+        with open(versions_file, "w") as f:
+            json.dump(versions, f)
+    except FileNotFoundError:
+        pass
     env = {"ha": HA, "client_id": CLIENT_ID, "access_token": token, "refresh_token": tokens["refresh_token"], "expires_in": tokens["expires_in"], "camera": camera}
     with open(f"{work}/env.json", "w") as f:
         json.dump(env, f, indent=2)
