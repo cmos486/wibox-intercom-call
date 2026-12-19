@@ -7,14 +7,14 @@ Nothing was installed, restarted or changed on the author's production Home Assi
 
 | Phase | Commit | Content |
 |---|---|---|
-| F1 | 119f79d, ba39f4a | Fork of Reocom (history kept, `upstream` remote). Reolink removed: Baichuan client, Reolink entities, chime, manual camera mode. Renamed to `wibox_intercom_call` / `es.cmos486.wiboxcall` / WiBox Call. LICENSE, NOTICE with Reocom and patrick11994 attribution. |
-| F2 | 119f79d | Integration driven by `event.*_call_event`: ring on `ringing`, several phones, answered (phone, handset, door sensor) and missed (WiBox end events, timeout), snapshot with retries, open door quick option by default, encrypted app channel. |
-| F3 | ba39f4a, e734d38 | WebRTC in the app (libwebrtc), signed signalling URL via an integration system user, renewed over the app channel, reconnection with backoff. |
-| F4 | ba39f4a, e734d38 | Push to talk with slide-to-lock, echo cancellation, door ducking while talking, reconnection keeps the mic. |
-| F5 | this commit | Docs (README, DESIGN, DECISIONS, this report), APK, tag v0.1.0, pre-release. |
+| F1 | 57ca350, e11523d | Fork of Reocom (history kept, `upstream` remote). Reolink removed: Baichuan client, Reolink entities, chime, manual camera mode. Renamed to `wibox_intercom_call` / `es.cmos486.wiboxcall` / WiBox Call. LICENSE, NOTICE with Reocom and patrick11994 attribution. |
+| F2 | 57ca350 | Integration driven by `event.*_call_event`: ring on `ringing`, several phones, answered (phone, handset, door sensor) and missed (WiBox end events, timeout), snapshot with retries, open door quick option by default, encrypted app channel. |
+| F3 | e11523d, 7bec4af | WebRTC in the app (libwebrtc), signed signalling URL via an integration system user, renewed over the app channel, reconnection with backoff. |
+| F4 | e11523d, 7bec4af | Push to talk with slide-to-lock, echo cancellation, door ducking while talking, reconnection keeps the mic. |
+| F5 | efc3c97, 4428cf6 and later | Docs (README, DESIGN, DECISIONS, this report), APK, tag v0.1.0, pre-release. |
 
-The app commit ba39f4a covers F1 to F4 at once (see DECISIONS). The integration commit before it leaves `android/`
-not compiling: build from ba39f4a or later.
+The app commit e11523d covers F1 to F4 at once (see DECISIONS). The integration commit before it leaves `android/`
+not compiling: build from e11523d or later.
 
 ## Tested (actually run)
 

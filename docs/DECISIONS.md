@@ -153,7 +153,7 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
 ## Public repository, history rewritten first
 
 - **Decision**: before making `cmos486/wibox-intercom-call` public, the commits made since the fork were rewritten
-  (`git filter-repo --replace-text`) to swap the author's Home Assistant host, phone notify service and entity ids for
+  (`git filter-repo --refs <fork point>..main --replace-text`; Reocom's own GitHub-signed commits were left untouched) to swap the author's Home Assistant host, phone notify service and entity ids for
   generic examples (`ha.example.com`, `mobile_app_my_phone`, `camera.my_intercom`...). Then main and the tag were
   force-pushed, the old v0.1.0 pre-release was deleted and made again, and the visibility was changed with
   `gh repo edit --visibility public`.
