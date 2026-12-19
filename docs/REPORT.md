@@ -175,3 +175,23 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
 - **Tested**: 45 integration tests; new: the pairing flow's alert step (default, order) and a phone paired as
   "notification" getting only the notification while another follows the default. App build and unit tests pass.
 - **Not checked**: how the texts look in Home Assistant's dialog (no real HA used).
+
+## v0.1.6: pairing feedback on the phone, audio diagnostics
+
+- From the real test of v0.1.4: after scanning, the phone now shows "Code read. Last step, in Home Assistant: press
+  Submit..." and switches to "Paired" by itself when the intercom arrives. The "Display over other apps" notice is
+  informative, hidden only when the permission reads as allowed, and no longer next to pairing.
+- Silent door audio on a first 4G call: **cause not confirmed, not reproduced**. Added diagnostics (long press on the
+  call timer; Settings > Diagnostics > Share) and one automatic retry when video plays but no audio byte arrives
+  within 6 s. See DECISIONS for the analysis.
+- **Tested** on the Android 15 emulator with go2rtc and a fake Home Assistant:
+  - pairing: code pasted -> "Code read" screen; "Check again" with nothing sent shows the "nothing yet" hint; the
+    intercom sent the way Home Assistant's "open the app" does -> back on the screen it reads "Paired. This phone now
+    has: Emulador.";
+  - Settings: the overlay notice below the talk settings, the diagnostics card, the share button opening the share
+    sheet;
+  - a call to a go2rtc stream without audio: retried once after 7 s (`tracks=V- frames=170 audioBytes=-1`), not
+    again; the overlay and the log show the counters;
+  - a normal call: no retry, log shows `tracks=VA audioBytes=93184 codec=audio/PCMA level=0.123` after 11 s.
+  - 45 integration tests, 34 app unit tests (new: the silent-audio rule and the diagnostics line).
+- **Not tested**: the original 4G case on the real phone (the next time it happens, share the diagnostics).

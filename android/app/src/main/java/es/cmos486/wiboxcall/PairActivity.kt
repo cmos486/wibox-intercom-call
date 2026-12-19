@@ -12,11 +12,25 @@ import com.google.zxing.client.android.Intents
 import com.google.zxing.integration.android.IntentIntegrator
 import com.journeyapps.barcodescanner.CaptureActivity
 
-/** Pairs this phone with Home Assistant: scan the QR code the WiBox Intercom Call integration shows, or paste its text code. */
+/**
+ * Pairs this phone with Home Assistant: scan the QR code the WiBox Intercom Call integration shows, or paste its text code.
+ * After the scan the pairing is not over: Home Assistant still has to send the intercom (Submit in its dialog). So the
+ * screen says so, waits, and turns into "Paired" by itself when the intercom arrives.
+ */
 class PairActivity : Activity() {
+    private lateinit var content: LinearLayout
+    private var waitingFor: String? = null  // the phone id just paired, while waiting for its first intercom
+    private val check = object : Runnable {
+        override fun run() {
+            if (waitingFor == null || isFinishing) return
+            if (!showIfArrived()) content.postDelayed(this, 1500)
+        }
+    }
+
+    private fun dp(v: Int) = Ui.dp(this, v)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        fun dp(v: Int) = Ui.dp(this, v)
         val field = EditText(this).apply {
             hint = "wiboxcall1:\u2026"
             setSingleLine(true)
@@ -26,7 +40,7 @@ class PairActivity : Activity() {
             background = Ui.shape(this@PairActivity, Ui.SURFACE2, 14, Ui.OUTLINE)
             setPadding(dp(16), dp(14), dp(16), dp(14))
         }
-        val content = LinearLayout(this).apply {
+        content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(4), dp(16), dp(24))
             addView(Ui.card(this@PairActivity) { addView(Ui.text(this@PairActivity, getString(R.string.pair_help), 16f)) })
@@ -58,20 +72,55 @@ class PairActivity : Activity() {
             .initiateScan()
     }
 
-    /** Either way ends here: a scanned or pasted code is stored, and the screen closes by itself. */
+    /** Either way ends here: a scanned or pasted code is stored, and the screen waits for Home Assistant's last step. */
     private fun pair(code: String) {
         try {
-            KeyVault.save(Sealed.parsePairing(code))
-            Banner.post(getString(R.string.paired))  // read on the screen we go back to
-            finish()
+            val pairing = Sealed.parsePairing(code)
+            KeyVault.save(pairing)
+            waitingFor = pairing.phoneId
+            showWaiting(false)
+            content.removeCallbacks(check)
+            content.postDelayed(check, 1500)
         } catch (e: Sealed.SealException) {
             Banner.show(this, getString(R.string.pair_failed))
         }
     }
 
+    private fun arrived(): List<CameraConfig> = waitingFor?.let { id -> Doorbell(this).list().filter { it.phoneId == id } }.orEmpty()
+
+    private fun showIfArrived(): Boolean {
+        val got = arrived()
+        if (got.isEmpty()) return false
+        waitingFor = null
+        content.removeAllViews()
+        content.addView(Ui.card(this) {
+            addView(Ui.text(this@PairActivity, getString(R.string.pair_done_title), 22f, bold = true))
+            addView(Ui.text(this@PairActivity, getString(R.string.pair_done_text, got.joinToString { it.name }), 16f).apply { setPadding(0, dp(8), 0, 0) })
+        })
+        content.addView(Ui.button(this, getString(R.string.done), Ui.Kind.PRIMARY, 56) { finish() }, Ui.lp(context = this, top = 18))
+        return true
+    }
+
+    /** "Code read. Last step: in Home Assistant, press Submit..." with a check button; [nothingYet] after a manual check. */
+    private fun showWaiting(nothingYet: Boolean) {
+        content.removeAllViews()
+        content.addView(Ui.card(this) {
+            addView(Ui.text(this@PairActivity, getString(R.string.pair_read_title), 22f, bold = true))
+            addView(Ui.text(this@PairActivity, getString(R.string.pair_last_step), 16f).apply { setPadding(0, dp(8), 0, 0) })
+            addView(Ui.text(this@PairActivity, getString(if (nothingYet) R.string.pair_not_yet else R.string.pair_waiting), 14f, Ui.MUTED).apply { setPadding(0, dp(12), 0, 0) })
+        })
+        content.addView(Ui.button(this, getString(R.string.pair_check), Ui.Kind.TONAL) { if (!showIfArrived()) showWaiting(true) }, Ui.lp(context = this, top = 18))
+    }
+
     override fun onResume() {
         super.onResume()
         Banner.showPending(this)
+        if (waitingFor != null && !showIfArrived()) { content.removeCallbacks(check); content.postDelayed(check, 1500) }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        content.removeCallbacks(check)
     }
 
     @Deprecated("The plain Activity has no result API; the scanner returns here.")

@@ -103,8 +103,18 @@
     <string name="choose_camera">Tria un porter</string>
     <string name="companion_section">Trucada sobre la pantalla de bloqueig</string>
     <string name="companion_open">Obre l\'ajust</string>
-    <string name="companion_allowed">L\'app de Home Assistant pot obrir WiBox Call quan truquen.</string>
-    <string name="companion_not_allowed">L\'app de Home Assistant encara no pot obrir WiBox Call: permet-li \u201cMostra sobre altres apps\u201d.</string>
-    <string name="companion_unknown">Perqu\u00e8 la pantalla de trucada s\'obri sola, l\'app de Home Assistant necessita \u201cMostra sobre altres apps\u201d. Comprova-ho amb el bot\u00f3.</string>
     <string name="companion_missing">L\'app de Home Assistant no est\u00e0 instal\u00b7lada: els timbres no poden arribar a aquest m\u00f2bil.</string>
+    <string name="pair_read_title">Codi llegit</string>
+    <string name="pair_last_step">Darrer pas, a Home Assistant: torna al di\u00e0leg d\'aparellament i prem Envia. Despr\u00e9s tria com s\'avisa aquest m\u00f2bil i envia el porter al m\u00f2bil. Aquesta pantalla canvia sola quan arribi.</string>
+    <string name="pair_waiting">Esperant Home Assistant\u2026</string>
+    <string name="pair_check">Comprova de nou</string>
+    <string name="pair_done_title">Aparellat</string>
+    <string name="pair_done_text">Aquest m\u00f2bil ja t\u00e9: %1$s.</string>
+    <string name="pair_not_yet">Encara no ha arribat res. Si a Home Assistant vas triar \u201cAcaba sense enviar\u201d, el porter arribar\u00e0 amb la primera trucada (o Configura > Envia un timbre de prova).</string>
+    <string name="done">Fet</string>
+    <string name="companion_info">Perqu\u00e8 la pantalla de trucada s\'obri sola, l\'app de Home Assistant necessita \u201cMostra sobre altres apps\u201d. Aquesta app no sempre pot llegir aquest ajust d\'una altra app: si ja ho has perm\u00e8s, ignora aquest av\u00eds.</string>
+    <string name="diag_section">Diagn\u00f2stic</string>
+    <string name="diag_help">Un registre de les darreres trucades (connexi\u00f3, pistes, bytes d\'\u00e0udio i v\u00eddeo rebuts), sense claus ni adreces. Durant una trucada, una pulsaci\u00f3 llarga al comptador el mostra en directe.</string>
+    <string name="diag_share">Comparteix el diagn\u00f2stic de trucades</string>
+    <string name="diag_empty">Encara no hi ha diagn\u00f2stic: fes abans una trucada.</string>
 </resources>

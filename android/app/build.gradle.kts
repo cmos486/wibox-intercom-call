@@ -26,8 +26,8 @@ android {
         applicationId = "es.cmos486.wiboxcall"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.1.5"
+        versionCode = 7
+        versionName = "0.1.6"
         // Phones only (libwebrtc is large): 64-bit ARM and older 32-bit ARM.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

@@ -113,6 +113,13 @@ only use is signing the signalling addresses. It is removed with the last interc
 | Alarms in Do Not Disturb | System > Do Not Disturb > Alarms | The ring plays on the alarm stream; with "Ring during Do Not Disturb" on in the app it also rings in DND if alarms are allowed. |
 | Battery: unrestricted | Home Assistant app | So its push channel is not delayed. |
 
+### Diagnostics
+
+If a call misbehaves (for example video but no door audio), a long press on the call's timer shows the live
+connection stats (ICE state, tracks, video frames, incoming audio bytes and level), and *Settings > Diagnostics >
+Share call diagnostics* exports the log of the last calls (no keys or addresses). A call whose video plays but whose
+audio stays silent for 6 seconds is started again automatically, once.
+
 ## Settings (Configure in Home Assistant)
 
 - **Phones and settings**: phones to ring; how to alert phones without their own choice from pairing (open the app,

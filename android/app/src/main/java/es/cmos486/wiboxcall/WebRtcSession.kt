@@ -61,6 +61,25 @@ class WebRtcSession(
         /** The call is over and will not come back by itself: the caller decides whether to try again. */
         fun onFailed(reason: String)
         fun onRoundTrip(millis: Int)
+        /** Every stats tick (2 s): what arrives, for the diagnostics and the silent-audio check. */
+        fun onStats(stats: Stats) {}
+    }
+
+    /** One stats reading. Counters are totals since the session started; -1 when the stats did not say. */
+    data class Stats(
+        val ice: String,
+        val peer: String,
+        val videoTrack: Boolean,
+        val audioTrack: Boolean,
+        val videoFrames: Long,
+        val audioBytes: Long,
+        val audioPackets: Long,
+        val audioLevel: Double,
+        val audioCodec: String,
+        val rttMillis: Int,
+    ) {
+        fun line(): String = "ice=$ice pc=$peer tracks=${if (videoTrack) "V" else "-"}${if (audioTrack) "A" else "-"} " +
+            "frames=$videoFrames audioBytes=$audioBytes audioPkts=$audioPackets level=${"%.3f".format(java.util.Locale.ROOT, audioLevel)} codec=$audioCodec rtt=${rttMillis}ms"
     }
 
     private val appContext = context.applicationContext
@@ -73,6 +92,9 @@ class WebRtcSession(
     private var micSource: org.webrtc.AudioSource? = null
     private var remoteAudio: AudioTrack? = null
     private var remoteVolume = 1.0
+    private var remoteVideo = false
+    private var iceState = "new"
+    private var peerState = "new"
     private var offerSent = false
     private var connected = false
     private var closed = false
@@ -228,6 +250,7 @@ class WebRtcSession(
 
         override fun onConnectionChange(state: PeerConnection.PeerConnectionState) = post {
             Log.i(TAG, "peer connection $state")
+            peerState = state.name.lowercase()
             when (state) {
                 PeerConnection.PeerConnectionState.CONNECTED -> if (!connected && !closed) {
                     connected = true
@@ -245,13 +268,13 @@ class WebRtcSession(
         override fun onTrack(transceiver: RtpTransceiver) = post {
             val track = transceiver.receiver.track() ?: return@post
             when (track) {
-                is VideoTrack -> track.addSink(video)
+                is VideoTrack -> { track.addSink(video); remoteVideo = true }
                 is AudioTrack -> { remoteAudio = track; track.setVolume(remoteVolume) }
             }
         }
 
         override fun onSignalingChange(state: PeerConnection.SignalingState) {}
-        override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {}
+        override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) = post { iceState = state.name.lowercase() }
         override fun onIceConnectionReceivingChange(receiving: Boolean) {}
         override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) {}
         override fun onAddStream(stream: MediaStream) {}
@@ -261,13 +284,22 @@ class WebRtcSession(
         override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {}
     }
 
-    /** Round trip of the pair of candidates in use, for the signal bars. */
+    /** Round trip of the pair of candidates in use (signal bars), and what arrives (diagnostics). */
     private fun readStats() {
         if (closed) return
+        val ice = iceState; val peer = peerState; val hasVideo = remoteVideo; val hasAudio = remoteAudio != null
         pc?.getStats { report ->
-            val pair = report.statsMap.values.firstOrNull { it.type == "candidate-pair" && it.members["nominated"] == true && it.members["state"] == "succeeded" }
-            val rtt = (pair?.members?.get("currentRoundTripTime") as? Double) ?: return@getStats
-            listener.onRoundTrip((rtt * 1000).toInt())
+            val all = report.statsMap.values
+            val pair = all.firstOrNull { it.type == "candidate-pair" && it.members["nominated"] == true && it.members["state"] == "succeeded" }
+            val rtt = (pair?.members?.get("currentRoundTripTime") as? Double)?.let { (it * 1000).toInt() } ?: -1
+            if (rtt >= 0) listener.onRoundTrip(rtt)
+            fun num(v: Any?): Long = (v as? Number)?.toLong() ?: -1
+            val audio = all.firstOrNull { it.type == "inbound-rtp" && it.members["kind"] == "audio" }
+            val video = all.firstOrNull { it.type == "inbound-rtp" && it.members["kind"] == "video" }
+            val codec = audio?.members?.get("codecId")?.let { id -> report.statsMap[id]?.members?.get("mimeType") as? String } ?: "-"
+            listener.onStats(Stats(ice, peer, hasVideo, hasAudio, num(video?.members?.get("framesDecoded")),
+                num(audio?.members?.get("bytesReceived")), num(audio?.members?.get("packetsReceived")),
+                (audio?.members?.get("audioLevel") as? Number)?.toDouble() ?: -1.0, codec, rtt))
         }
     }
 

@@ -104,8 +104,18 @@
     <string name="choose_camera">Choose an intercom</string>
     <string name="companion_section">Ring over the lock screen</string>
     <string name="companion_open">Open the setting</string>
-    <string name="companion_allowed">The Home Assistant app may open WiBox Call when the door rings.</string>
-    <string name="companion_not_allowed">The Home Assistant app may not open WiBox Call yet: allow it \u201cDisplay over other apps\u201d.</string>
-    <string name="companion_unknown">For the call screen to open by itself, the Home Assistant app needs \u201cDisplay over other apps\u201d. Check it with the button.</string>
     <string name="companion_missing">The Home Assistant app is not installed: rings cannot reach this phone.</string>
+    <string name="pair_read_title">Code read</string>
+    <string name="pair_last_step">Last step, in Home Assistant: go back to the pairing dialog and press Submit. Then choose how this phone is alerted and send the intercom to the phone. This screen changes by itself when it arrives.</string>
+    <string name="pair_waiting">Waiting for Home Assistant\u2026</string>
+    <string name="pair_check">Check again</string>
+    <string name="pair_done_title">Paired</string>
+    <string name="pair_done_text">This phone now has: %1$s.</string>
+    <string name="pair_not_yet">Nothing has arrived yet. If you chose \u201cFinish without sending\u201d in Home Assistant, the intercom arrives with the first ring (or Configure > Send a test ring).</string>
+    <string name="done">Done</string>
+    <string name="companion_info">So the call screen can open by itself, the Home Assistant app needs \u201cDisplay over other apps\u201d. This app cannot always read that setting of another app: if you already allowed it, ignore this note.</string>
+    <string name="diag_section">Diagnostics</string>
+    <string name="diag_help">A log of the last calls (connection, tracks, incoming audio and video bytes), without keys or addresses. During a call, a long press on the timer shows it live.</string>
+    <string name="diag_share">Share call diagnostics</string>
+    <string name="diag_empty">No diagnostics yet: make a call first.</string>
 </resources>

@@ -103,8 +103,18 @@
     <string name="choose_camera">Elige un portero</string>
     <string name="companion_section">Llamada sobre la pantalla de bloqueo</string>
     <string name="companion_open">Abrir el ajuste</string>
-    <string name="companion_allowed">La app de Home Assistant puede abrir WiBox Call cuando llaman.</string>
-    <string name="companion_not_allowed">La app de Home Assistant todav\u00eda no puede abrir WiBox Call: perm\u00edtele \u201cMostrar sobre otras apps\u201d.</string>
-    <string name="companion_unknown">Para que la pantalla de llamada se abra sola, la app de Home Assistant necesita \u201cMostrar sobre otras apps\u201d. Compru\u00e9balo con el bot\u00f3n.</string>
     <string name="companion_missing">La app de Home Assistant no est\u00e1 instalada: los timbres no pueden llegar a este m\u00f3vil.</string>
+    <string name="pair_read_title">C\u00f3digo le\u00eddo</string>
+    <string name="pair_last_step">\u00daltimo paso, en Home Assistant: vuelve al di\u00e1logo de emparejamiento y pulsa Enviar. Despu\u00e9s elige c\u00f3mo se avisa a este m\u00f3vil y env\u00eda el portero al m\u00f3vil. Esta pantalla cambia sola cuando llegue.</string>
+    <string name="pair_waiting">Esperando a Home Assistant\u2026</string>
+    <string name="pair_check">Comprobar otra vez</string>
+    <string name="pair_done_title">Emparejado</string>
+    <string name="pair_done_text">Este m\u00f3vil ya tiene: %1$s.</string>
+    <string name="pair_not_yet">Todav\u00eda no ha llegado nada. Si en Home Assistant elegiste \u201cTerminar sin enviar\u201d, el portero llegar\u00e1 con la primera llamada (o Configurar > Enviar un timbre de prueba).</string>
+    <string name="done">Hecho</string>
+    <string name="companion_info">Para que la pantalla de llamada se abra sola, la app de Home Assistant necesita \u201cMostrar sobre otras apps\u201d. Esta app no siempre puede leer ese ajuste de otra app: si ya lo has permitido, ignora este aviso.</string>
+    <string name="diag_section">Diagn\u00f3stico</string>
+    <string name="diag_help">Un registro de las \u00faltimas llamadas (conexi\u00f3n, pistas, bytes de audio y v\u00eddeo recibidos), sin claves ni direcciones. Durante una llamada, una pulsaci\u00f3n larga en el contador lo muestra en directo.</string>
+    <string name="diag_share">Compartir diagn\u00f3stico de llamadas</string>
+    <string name="diag_empty">Todav\u00eda no hay diagn\u00f3stico: haz antes una llamada.</string>
 </resources>

@@ -71,6 +71,10 @@ class CallActivity : Activity() {
     private lateinit var micIcon: ImageView
     private var micPulse: android.animation.ObjectAnimator? = null
     private var roundTrip = -1
+    private var connectedAt = 0L  // when the current session connected (elapsedRealtime)
+    private var audioRetried = false  // the silent-audio retry is done at most once per call
+    private var statsTicks = 0
+    private lateinit var diagText: TextView
     private var lostBannerShown = false
     private var disconnected = false
     private var callMode: CallMode? = null
@@ -207,7 +211,10 @@ class CallActivity : Activity() {
         snapshotView.clipToOutline = videoView.clipToOutline
     }
 
-    private fun mark(what: String) = Log.i(TAG, "$what at ${SystemClock.elapsedRealtime() - t0} ms")
+    private fun mark(what: String) {
+        Log.i(TAG, "$what at ${SystemClock.elapsedRealtime() - t0} ms")
+        DiagLog.log(this, "$what at ${SystemClock.elapsedRealtime() - t0} ms")
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -263,6 +270,17 @@ class CallActivity : Activity() {
         val frame = FrameLayout(this)
         frame.addView(videoView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER))
         frame.addView(snapshotView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER))
+        // Diagnostics over the video, shown and hidden with a long press on the call's timer.
+        diagText = TextView(this).apply {
+            textSize = 11f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundColor(0xAA000000.toInt())
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            visibility = View.GONE
+        }
+        frame.addView(diagText, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
+        timer.setOnLongClickListener { diagText.visibility = if (diagText.visibility == View.VISIBLE) View.GONE else View.VISIBLE; true }
         videoFrame = frame
         emptyImage = ImageView(this)
         emptyText = Ui.text(this, "", 18f, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.CENTER; setPadding(dp(32), dp(20), dp(32), dp(20)) }
@@ -622,6 +640,7 @@ class CallActivity : Activity() {
         showCall()
         failures = 0
         callStart = 0L  // the call's time counts from the answer, not from the ring
+        audioRetried = false
         restartSession(config, true)
         updateButton()
     }
@@ -712,6 +731,7 @@ class CallActivity : Activity() {
             Doorbell.Result.None -> { showNoCamera(getString(R.string.not_configured)); return }
         }
         title.text = config.name
+        audioRetried = false
         setQuick(config)
         currentConfig = config
         rtc = config.webrtc
@@ -759,13 +779,30 @@ class CallActivity : Activity() {
                     override fun onConnected() = runOnUiThread { if (gen == sessionGen) sessionUp() }
                     override fun onFailed(reason: String) = runOnUiThread { sessionFailed(gen, config, reason) }
                     override fun onRoundTrip(millis: Int) = runOnUiThread { if (gen == sessionGen) { roundTrip = millis; updateStrip() } }
+                    override fun onStats(stats: WebRtcSession.Stats) = runOnUiThread { if (gen == sessionGen) onSessionStats(config, stats) }
                 }).also { it.start() }
             }
         }.start()
     }
 
+    /** Diagnostics on screen and in the log, and the silent-audio check. */
+    private fun onSessionStats(config: CameraConfig, stats: WebRtcSession.Stats) {
+        val since = SystemClock.elapsedRealtime() - connectedAt
+        val line = "${if (sessionAudio) "call" else "video-only"} ${since / 1000}s ${stats.line()}"
+        diagText.text = line
+        if (statsTicks++ % 5 == 0) DiagLog.log(this, line)  // every 10 s
+        if (sessionAudio && !audioRetried && AudioWatch.silent(stats, since)) {
+            audioRetried = true
+            DiagLog.log(this, "no door audio after ${since / 1000}s with video playing: starting the call again once ($line)")
+            Log.w(TAG, "silent audio, retrying once: $line")
+            restartSession(config, true)
+        }
+    }
+
     private fun sessionUp() {
         mark("call connected")
+        connectedAt = SystemClock.elapsedRealtime()
+        statsTicks = 0
         connected = true
         failures = 0
         if (disconnected) showCall()
@@ -777,6 +814,7 @@ class CallActivity : Activity() {
     private fun sessionFailed(gen: Int, config: CameraConfig, reason: String) {
         if (gen != sessionGen) return
         Log.w(TAG, "call lost: $reason")
+        DiagLog.log(this, "call lost: $reason")
         session = null
         connected = false
         needFresh = true

@@ -221,3 +221,29 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
 - **Why**: users read the post-pairing menu ("open the app" / "send a notification") as the ring mode choice. Asking
   it there, for that phone, matches what they expect, and a watch or a tablet can be set to notification while the
   phone opens the app.
+
+## Pairing on the phone waits for Home Assistant's last step (v0.1.6)
+
+- **Decision**: after the scan the app no longer closes the pairing screen: it says "Code read. Last step, in Home
+  Assistant: press Submit..." and turns into "Paired" by itself when an intercom sealed for this phone arrives
+  (checked every 1.5 s and on return to the screen; a "Check again" button too). The app cannot ask Home Assistant
+  anything before it has an intercom (it does not know its address yet), so "arrived" means "stored on the phone".
+- **"Display over other apps"**: reading another app's app-op is best effort and was wrong on a real phone (permission
+  allowed, notice shown). Only a clear "allowed" hides the notice; otherwise it is an informative note ("if you already
+  allowed it, ignore this note"), moved below the talk settings, away from pairing.
+
+## Silent door audio on a first call: diagnostics and one retry (v0.1.6), cause not confirmed
+
+- **Seen**: one first call over 4G with video and no door audio; the next call was fine. **Not reproduced** (emulator
+  against go2rtc: audio always arrived).
+- **What it is not**: since v0.1.1 an answered call is one session, with audio and video bundled on one ICE transport,
+  so "ICE connected video before audio" or a renegotiation on answer cannot happen. **Likely**: go2rtc or the WiBox
+  not sending audio on the first consumer (the first viewer may be the one that opens the RTSP stream, and the firmware
+  opens the bus line then), or local playout (audio device module, audio mode). The new diagnostics tell these apart:
+  `audioBytes` stays 0 when nothing arrives; bytes rising with no sound points at playout.
+- **Decision**: stats every 2 s (ICE and connection state, tracks received, video frames decoded, audio bytes, packets,
+  level, codec, RTT), shown over the video with a long press on the call timer, and written every 10 s plus every
+  connection event to a small log (128 KB, no keys or addresses) shared from Settings > Diagnostics. If, in a call
+  with sound, video frames arrive but no audio byte after 6 s, the call is started again, once per call.
+- **Alternatives**: an always-on overlay (clutters the call); retrying until audio arrives (a camera without audio
+  would loop).

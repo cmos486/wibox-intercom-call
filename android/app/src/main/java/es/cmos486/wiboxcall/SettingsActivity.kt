@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
@@ -13,6 +14,7 @@ import android.widget.ScrollView
 class SettingsActivity : Activity() {
     private lateinit var list: LinearLayout
     private lateinit var companionStatus: android.widget.TextView
+    private lateinit var companionBox: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -27,14 +29,6 @@ class SettingsActivity : Activity() {
             addView(Ui.button(this@SettingsActivity, getString(R.string.pair_phone), Ui.Kind.PRIMARY) {
                 startActivity(Intent(this@SettingsActivity, PairActivity::class.java))
             }, Ui.lp(context = this@SettingsActivity, top = 20))
-            addView(Ui.text(this@SettingsActivity, getString(R.string.companion_section), 14f, Ui.MUTED, bold = true).apply { setPadding(dp(4), dp(24), 0, dp(8)) })
-            addView(Ui.card(this@SettingsActivity) {
-                companionStatus = Ui.text(this@SettingsActivity, "", 15f)
-                addView(companionStatus)
-                addView(Ui.button(this@SettingsActivity, getString(R.string.companion_open), Ui.Kind.TONAL) {
-                    runCatching { startActivity(CompanionCheck.settingsIntent(this@SettingsActivity)) }
-                }, Ui.lp(context = this@SettingsActivity, top = 8))
-            })
             addView(Ui.button(this@SettingsActivity, getString(R.string.history_title), Ui.Kind.TONAL) {
                 startActivity(Intent(this@SettingsActivity, HistoryActivity::class.java))
             }, Ui.lp(context = this@SettingsActivity, top = 10))
@@ -53,6 +47,24 @@ class SettingsActivity : Activity() {
             addView(Ui.button(this@SettingsActivity, getString(R.string.sound_title), Ui.Kind.TONAL) {
                 startActivity(Intent(this@SettingsActivity, SoundActivity::class.java))
             }, Ui.lp(context = this@SettingsActivity, top = 10))
+            // Not next to pairing: an informative note, hidden when the permission can be read as granted.
+            companionBox = LinearLayout(this@SettingsActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(Ui.text(this@SettingsActivity, getString(R.string.companion_section), 14f, Ui.MUTED, bold = true).apply { setPadding(dp(4), dp(24), 0, dp(8)) })
+                addView(Ui.card(this@SettingsActivity) {
+                    companionStatus = Ui.text(this@SettingsActivity, "", 15f, Ui.MUTED)
+                    addView(companionStatus)
+                    addView(Ui.button(this@SettingsActivity, getString(R.string.companion_open), Ui.Kind.TONAL) {
+                        runCatching { startActivity(CompanionCheck.settingsIntent(this@SettingsActivity)) }
+                    }, Ui.lp(context = this@SettingsActivity, top = 8))
+                })
+            }
+            addView(companionBox)
+            addView(Ui.text(this@SettingsActivity, getString(R.string.diag_section), 14f, Ui.MUTED, bold = true).apply { setPadding(dp(4), dp(24), 0, dp(8)) })
+            addView(Ui.card(this@SettingsActivity) {
+                addView(Ui.text(this@SettingsActivity, getString(R.string.diag_help), 14f, Ui.MUTED))
+                addView(Ui.button(this@SettingsActivity, getString(R.string.diag_share), Ui.Kind.TONAL) { shareDiagnostics() }, Ui.lp(context = this@SettingsActivity, top = 8))
+            })
             addView(Ui.button(this@SettingsActivity, getString(R.string.info), Ui.Kind.TONAL) {
                 startActivity(Intent(this@SettingsActivity, InfoActivity::class.java))
             }, Ui.lp(context = this@SettingsActivity, top = 10))
@@ -76,13 +88,21 @@ class SettingsActivity : Activity() {
         Banner.showPending(this)
     }
 
+    private fun shareDiagnostics() {
+        val text = DiagLog.text(this)
+        if (text.isBlank()) { Banner.show(this, getString(R.string.diag_empty)); return }
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, "WiBox Call diagnostics ${BuildConfig.VERSION_NAME}")
+            .putExtra(Intent.EXTRA_TEXT, "WiBox Call ${BuildConfig.VERSION_NAME}, Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n\n$text")
+        runCatching { startActivity(Intent.createChooser(send, getString(R.string.diag_share))) }
+    }
+
     private fun refresh() {
-        companionStatus.text = getString(when (CompanionCheck.state(this)) {
-            CompanionCheck.State.ALLOWED -> R.string.companion_allowed
-            CompanionCheck.State.NOT_ALLOWED -> R.string.companion_not_allowed
-            CompanionCheck.State.UNKNOWN -> R.string.companion_unknown
-            CompanionCheck.State.NOT_INSTALLED -> R.string.companion_missing
-        })
+        // Another app's permission can only be read on a best-effort basis (seen wrong on a real phone): only a clear
+        // "allowed" hides the note, anything else is information, never an error.
+        val companion = CompanionCheck.state(this)
+        companionBox.visibility = if (companion == CompanionCheck.State.ALLOWED) View.GONE else View.VISIBLE
+        companionStatus.text = getString(if (companion == CompanionCheck.State.NOT_INSTALLED) R.string.companion_missing else R.string.companion_info)
         list.removeAllViews()
         val doorbells = Doorbell(this).list()
         if (doorbells.isEmpty()) {
