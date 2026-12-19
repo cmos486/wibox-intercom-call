@@ -156,7 +156,7 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   (`git filter-repo --refs <fork point>..main --replace-text`; Reocom's own GitHub-signed commits were left untouched) to swap the author's Home Assistant host, phone notify service and entity ids for
   generic examples (`ha.example.com`, `mobile_app_my_phone`, `camera.my_intercom`...). Then main and the tag were
   force-pushed, the old v0.1.0 pre-release was deleted and made again, and the visibility was changed with
-  `gh repo edit --visibility public`.
+  `gh repo edit --visibility public` (done 2026-12-19, after the v0.1.0 pre-release was rebuilt with the release key).
 - **Alternatives**: a fresh repo with one squashed commit (loses Reocom's history and attribution); leaving the history
   (the data would stay public in old commits).
 - **Why**: the brief asks for no personal data in the public history. Reocom's upstream commits only hold Reolink
