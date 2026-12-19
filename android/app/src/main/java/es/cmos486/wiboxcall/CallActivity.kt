@@ -34,6 +34,7 @@ class CallActivity : Activity() {
     private companion object {
         const val TAG = "WiboxCall"
         const val RETRY_SECONDS = 5
+        const val NETWORK_GRACE_MILLIS = 20_000L  // a call without network for this long is hung up
         const val MAX_QUIET_RETRIES = 5  // reconnect attempts before the "camera disconnected" screen is shown
         const val SLIDE_LOCK_DP = 72  // how far up the talk button is slid to lock the microphone on
         const val TALKING_DUCK = 0.3  // the door's loudness while the microphone is open
@@ -92,11 +93,78 @@ class CallActivity : Activity() {
             } else {
                 timer.visibility = View.GONE
             }
+            checkLimit()
             timer.postDelayed(this, 1000)
         }
     }
 
-    private fun startTimer() { lostBannerShown = false; if (callStart == 0L) { callStart = SystemClock.elapsedRealtime(); tick.run() } }
+    private fun startTimer() { lostBannerShown = false; if (callStart == 0L) { callStart = SystemClock.elapsedRealtime(); limitFrom = callStart; kept = false; tick.run() } }
+
+    // --- The call's length limit, and the ways a call ends without the person: so the intercom bus is never held ---
+
+    private var limitFrom = 0L        // when the limit's count started: the call's start, or the "keep going"
+    private var kept = false          // "keep going" was used (once per call)
+    private var ended = false         // the call was hung up by the app: nothing reconnects by itself
+    private var endedInBackground = false  // ended because the screen left: it comes back when the screen does
+    private lateinit var limitBar: LinearLayout
+    private lateinit var limitText: TextView
+    private lateinit var keepButton: Button
+
+    private fun checkLimit() {
+        val config = currentConfig
+        if (callStart == 0L || config == null || ringing || ended) { limitBar.visibility = View.GONE; return }
+        val elapsed = (SystemClock.elapsedRealtime() - limitFrom) / 1000
+        when (CallLimit.state(elapsed, config.maxCall)) {
+            CallLimit.State.RUNNING -> limitBar.visibility = View.GONE
+            CallLimit.State.WARNING -> {
+                limitText.text = getString(R.string.limit_warning, CallLimit.left(elapsed, config.maxCall).toInt())
+                keepButton.visibility = if (kept) View.GONE else View.VISIBLE
+                limitBar.visibility = View.VISIBLE
+            }
+            CallLimit.State.OVER -> endCall(getString(R.string.ended_limit, config.maxCall / 60, config.maxCall % 60), "time limit ${config.maxCall}s")
+        }
+    }
+
+    private fun keepGoing() {
+        if (kept) return
+        kept = true
+        limitFrom = SystemClock.elapsedRealtime()
+        limitBar.visibility = View.GONE
+        mark("keep going: limit counted again")
+    }
+
+    /** The app hangs up: the WebRTC session (socket and peer connection) is closed, and nothing reconnects by itself. */
+    private fun endCall(message: String, why: String) {
+        if (ended) return
+        mark("call ended by the app: $why")
+        val config = currentConfig
+        sessionGen++
+        closeSession()
+        window.decorView.removeCallbacks(networkGrace)
+        emptyButton.removeCallbacks(countdown)
+        callMode?.leave(); callMode = null
+        pressed = false; locked = false
+        callStart = 0L; firstFrame = false
+        roundTrip = -1
+        ended = true
+        disconnected = false
+        limitBar.visibility = View.GONE
+        showEmpty(R.drawable.art_disconnected_anim, message, getString(R.string.reconnect)) { reconnect() }
+        if (config != null) title.text = config.name
+    }
+
+    private fun reconnect() {
+        ended = false
+        endedInBackground = false
+        if (currentConfig == null) { connect(); return }
+        if (callMode == null && !ringing) enterCallAudio()
+        retry()
+    }
+
+    /** The network went away during a call: if it is not back within NETWORK_GRACE_MILLIS, the call is hung up. */
+    private val networkGrace = Runnable {
+        if (!networkUp() && currentConfig != null && !ringing && !ended) endCall(getString(R.string.ended_network), "no network for ${NETWORK_GRACE_MILLIS / 1000}s")
+    }
     private var lastUp = 0L
     private var speaker = true
     private lateinit var speakerButton: ImageButton
@@ -280,6 +348,18 @@ class CallActivity : Activity() {
             visibility = View.GONE
         }
         frame.addView(diagText, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
+        // "The call ends in 10 s", with one "keep going".
+        limitText = Ui.text(this, "", 15f, 0xFF1A1300.toInt(), bold = true)
+        keepButton = Ui.button(this, getString(R.string.keep_going), Ui.Kind.TONAL, 44) { keepGoing() }
+        limitBar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = Ui.shape(this@CallActivity, Ui.AMBER, 16)
+            setPadding(dp(16), dp(8), dp(8), dp(8))
+            addView(limitText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(keepButton, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            visibility = View.GONE
+        }
+        frame.addView(limitBar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(12)) })
         timer.setOnLongClickListener { diagText.visibility = if (diagText.visibility == View.VISIBLE) View.GONE else View.VISIBLE; true }
         videoFrame = frame
         emptyImage = ImageView(this)
@@ -478,9 +558,15 @@ class CallActivity : Activity() {
     }
 
     private val networkCallback = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onLost(network: android.net.Network) {
+            runOnUiThread { window.decorView.removeCallbacks(networkGrace); window.decorView.postDelayed(networkGrace, NETWORK_GRACE_MILLIS) }
+        }
+
         override fun onAvailable(network: android.net.Network) {
-            // The network is back (or changed, Wi-Fi to mobile): try the call again by itself.
+            // The network is back (or changed, Wi-Fi to mobile): try the call again by itself, unless the app hung up.
             runOnUiThread {
+                window.decorView.removeCallbacks(networkGrace)
+                if (ended) return@runOnUiThread
                 val config = currentConfig
                 // Not while it rings with the snapshot only: no stream may open before the answer.
                 if (config != null && RingPolicy.session(ringing, config.liveRing) == RingPolicy.Session.NONE) return@runOnUiThread
@@ -718,7 +804,19 @@ class CallActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
-        if (ringing) ringPlayer?.stop()  // the person left or switched the screen off: silence, but the ring screen stays until it times out
+        if (isChangingConfigurations) return
+        if (ringing) {
+            ringPlayer?.stop()  // the person left or switched the screen off: silence, but the ring screen stays until it times out
+            if (session != null) { sessionGen++; closeSession(); mark("live ring video closed: screen left") }  // an answer opens the call again
+            return
+        }
+        // In the background or with the screen off nobody is on the call: hang up, and come back when the screen does.
+        if (currentConfig != null && !ended) { endCall(getString(R.string.ended_background), "screen left"); endedInBackground = true }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (endedInBackground && ended && !ringing) { mark("screen back: calling again"); reconnect() }
     }
 
     private fun connect() {
@@ -732,6 +830,7 @@ class CallActivity : Activity() {
         }
         title.text = config.name
         audioRetried = false
+        ended = false; endedInBackground = false
         setQuick(config)
         currentConfig = config
         rtc = config.webrtc
@@ -827,7 +926,7 @@ class CallActivity : Activity() {
             return
         }
         val delay = minOf(1L shl (failures - 1).coerceAtMost(4), 15L) * 1000
-        window.decorView.postDelayed({ if (gen == sessionGen && !disconnected && currentConfig?.id == config.id) restartSession(config, sessionAudio) }, delay)
+        window.decorView.postDelayed({ if (gen == sessionGen && !disconnected && !ended && currentConfig?.id == config.id) restartSession(config, sessionAudio) }, delay)
     }
 
     private fun closeSession() {
@@ -878,6 +977,7 @@ class CallActivity : Activity() {
         emptyButton.removeCallbacks(countdown)
         window.decorView.removeCallbacks(ringTimeout)
         window.decorView.removeCallbacks(pollAnswered)
+        window.decorView.removeCallbacks(networkGrace)
         ringPlayer?.stop()
         timer.removeCallbacks(tick); disconnect(); super.onDestroy()
     }

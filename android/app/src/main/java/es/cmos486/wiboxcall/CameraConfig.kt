@@ -21,7 +21,9 @@ data class CameraConfig(val id: String, val name: String, val ring: Boolean = fa
     val quick: List<QuickOption> = emptyList(), val ha: String = "", val app: String = "", val phoneId: String = "",
     val frigateUrl: String = "", val frigateCamera: String = "", val ringId: String = "", val webrtc: WebRtcConfig? = null,
     /** Live video while it rings: off unless Home Assistant says so, since a viewer can hold the intercom bus. */
-    val liveRing: Boolean = false) {
+    val liveRing: Boolean = false,
+    /** Seconds after which the app hangs up a call (Home Assistant's "Maximum call length"). */
+    val maxCall: Int = CallLimit.DEFAULT_SECONDS) {
 
     /** The full wss:// address of the signalling socket, from the Home Assistant address and the signed path. */
     fun wsUrl(rtc: WebRtcConfig? = webrtc): String? {
@@ -42,7 +44,8 @@ data class CameraConfig(val id: String, val name: String, val ring: Boolean = fa
             return CameraConfig(root.getString("doorbell"), root.getString("name"), root.optBoolean("ring", false), root.optLong("issued", 0),
                 quick(root), root.optString("ha"), root.optString("app"), "",
                 root.optJSONObject("frigate")?.optString("url").orEmpty(), root.optJSONObject("frigate")?.optString("camera").orEmpty(), root.optString("ringId"),
-                WebRtcConfig.fromJson(root.optJSONObject("webrtc")), root.optBoolean("liveRing", false))
+                WebRtcConfig.fromJson(root.optJSONObject("webrtc")), root.optBoolean("liveRing", false),
+                CallLimit.clamp(root.optInt("maxCall", CallLimit.DEFAULT_SECONDS)))
         }
 
         private fun quick(root: JSONObject): List<QuickOption> {

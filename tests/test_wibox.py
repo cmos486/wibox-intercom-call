@@ -621,3 +621,55 @@ async def test_notifications_follow_the_home_assistant_language(hass: HomeAssist
     fire(hass, "ringing")
     await hass.async_block_till_done()
     assert calls["mobile_app_phone"][-1].data["message"] == "Llaman a la puerta"
+
+
+async def test_the_maximum_call_length_goes_in_the_package(hass: HomeAssistant) -> None:
+    entry, calls, keys = await _paired(hass)
+    fire(hass, "ringing", "call-1")
+    await hass.async_block_till_done()
+    assert json.loads(open_package(keys["mobile_app_phone"][1], _blob(calls["mobile_app_phone"][0])))["maxCall"] == 180  # default
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "settings"})
+    limit = next(k for k in result["data_schema"].schema if str(k) == "max_call_seconds")
+    assert result["data_schema"].schema[limit].config["min"] == 30 and result["data_schema"].schema[limit].config["max"] == 600
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"notify": ["mobile_app_phone"], "ring_mode": "both", "ring_timeout": 60, "max_call_seconds": 90.0, "live_ring": False, "ice_servers": "stun:a:3478"}
+    )
+    await hass.async_block_till_done()
+    assert entry.options["max_call_seconds"] == 90
+    fire(hass, "ringing", "call-2")
+    await hass.async_block_till_done()
+    assert json.loads(open_package(keys["mobile_app_phone"][1], _blob(calls["mobile_app_phone"][-2])))["maxCall"] == 90
+
+
+def _probe(call) -> str:
+    assert call.data["message"] == "command_activity"
+    data = call.data["data"]
+    assert data["intent_class_name"] == "es.cmos486.wiboxcall.OpenTestActivity"
+    name, package, kind = data["intent_extras"].split(":")
+    assert name == "probe" and kind == "String"
+    return package
+
+
+async def test_the_app_asks_for_a_test_of_the_automatic_opening(hass: HomeAssistant, hass_client_no_auth) -> None:
+    """A sealed open_test message: Home Assistant asks that phone's Home Assistant app to open the test screen."""
+    entry, calls, keys = await _paired(hass, phones=("mobile_app_phone", "mobile_app_tablet"))
+    client = await hass_client_no_auth()
+    resp = await _post(hass, client, "mobile_app_phone", keys, type="open_test", doorbell=entry.entry_id)
+    await hass.async_block_till_done()
+    assert resp.status == 200 and (await resp.json())["ok"] is True
+    probe = json.loads(open_package(keys["mobile_app_phone"][1], _probe(calls["mobile_app_phone"][-1])))
+    assert probe["probe"] is True and abs(probe["issued"] - time.time()) < 5
+    assert calls["mobile_app_tablet"] == []  # only the phone that asked
+
+
+async def test_the_options_test_the_automatic_opening_on_a_phone(hass: HomeAssistant) -> None:
+    entry, calls, keys = await _paired(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert "open_test" in result["menu_options"]
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "open_test"})
+    assert result["step_id"] == "open_test"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"phone": "mobile_app_phone"})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "open_test_sent"
+    _probe(calls["mobile_app_phone"][-1])

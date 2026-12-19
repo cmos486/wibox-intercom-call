@@ -26,7 +26,8 @@
           "settings": "M\u00f2bils i ajustos",
           "quick": "Opcions r\u00e0pides",
           "pair": "Aparella un m\u00f2bil",
-          "test_ring": "Envia un timbre de prova"
+          "test_ring": "Envia un timbre de prova",
+          "open_test": "Prova l\u2019obertura en un m\u00f2bil"
         }
       },
       "settings": {
@@ -40,11 +41,13 @@
           "snapshot_entity": "Imatge de snapshot (opcional, si la c\u00e0mera no dona imatge)",
           "frigate_url": "Adre\u00e7a de Frigate (opcional)",
           "frigate_camera": "Nom de la c\u00e0mera a Frigate",
-          "live_ring": "V\u00eddeo en directe mentre sona"
+          "live_ring": "V\u00eddeo en directe mentre sona",
+          "max_call_seconds": "Durada m\u00e0xima de trucada (segons)"
         },
         "data_description": {
           "live_ring": "Apagat: el m\u00f2bil que sona mostra nom\u00e9s la foto i la videotrucada comen\u00e7a en respondre. Enc\u00e8s: v\u00eddeo en directe mentre sona. Av\u00eds: amb el firmware wibox-media un visor de v\u00eddeo pot ocupar la l\u00ednia del bus del porter i impedir respondre des del monitor f\u00edsic de casa.",
-          "ring_mode": "Per a 'Obrir l'app' i 'Tots dos', a cada m\u00f2bil: Configuraci\u00f3 d'Android > Aplicacions > Home Assistant > Mostra sobre altres apps ha d'estar perm\u00e8s."
+          "ring_mode": "Per a 'Obrir l'app' i 'Tots dos', a cada m\u00f2bil: Configuraci\u00f3 d'Android > Aplicacions > Home Assistant > Mostra sobre altres apps ha d'estar perm\u00e8s.",
+          "max_call_seconds": "L\u2019app penja passat aquest temps (avisa 10 segons abans i permet un \u00abContinua\u00bb), perqu\u00e8 una trucada oblidada no ocupi el bus del porter. Deixa rtsp_intercom_line_max_seconds del firmware una mica per sobre."
         }
       },
       "quick": {
@@ -90,10 +93,19 @@
         "data": {
           "ring_mode": "Quan truquin"
         }
+      },
+      "open_test": {
+        "title": "Prova l\u2019obertura autom\u00e0tica",
+        "description": "A Home Assistant. Es demana a l\u2019app de Home Assistant del m\u00f2bil triat que obri la pantalla de prova de WiBox Call, igual que un timbre obre l\u2019app. Si no apareix al m\u00f2bil en uns 10 segons: al m\u00f2bil, Configuraci\u00f3 d\u2019Android > Aplicacions > Home Assistant > Mostra sobre altres apps ha d\u2019estar perm\u00e8s, i l\u2019\u00fas de bateria hauria de ser Sense restriccions.",
+        "data": {
+          "phone": "M\u00f2bil"
+        }
       }
     },
     "abort": {
-      "no_phones": "No s'ha trobat cap m\u00f2bil amb l'app de Home Assistant."
+      "no_phones": "No s'ha trobat cap m\u00f2bil amb l'app de Home Assistant.",
+      "open_test_sent": "Enviat a {phone}. Al m\u00f2bil, WiBox Call hauria d\u2019obrir la pantalla de prova en uns 10 segons; l\u2019app desa el resultat als seus Ajustos.",
+      "no_paired": "Encara no hi ha cap m\u00f2bil emparellat (Emparella un m\u00f2bil)."
     }
   },
   "selector": {

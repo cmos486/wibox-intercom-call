@@ -12,6 +12,8 @@ import org.json.JSONObject
  * recorded copy is refused.
  */
 object QuickClient {
+    private const val NOTHING = "Home Assistant has nothing for this"
+    const val OLD_INTEGRATION = "old integration"
     sealed class Result {
         object Sent : Result()
         object NoChannel : Result()      // the package did not say where to send it
@@ -29,6 +31,14 @@ object QuickClient {
     fun ringState(config: CameraConfig): String? {
         val (result, body) = send(config, "poll", readSeconds = 5) { it.put("ring", config.ringId) }
         return if (result is Result.Sent) runCatching { JSONObject(body).optString("state", "unknown") }.getOrNull() else null
+    }
+
+    /** Ask Home Assistant to have the Home Assistant app open this app's test screen (the automatic opening). Blocking. */
+    fun openTest(config: CameraConfig): Result {
+        val (result, body) = send(config, "open_test", readSeconds = 10) { }
+        if (result is Result.Failed && result.reason == NOTHING) return Result.Failed(OLD_INTEGRATION)
+        if (result is Result.Sent && runCatching { !JSONObject(body).optBoolean("ok") }.getOrDefault(false)) return Result.Failed("Home Assistant does not know this phone")
+        return result
     }
 
     /** A fresh signed signalling address, when the one in the package has expired or the call reconnects. Blocking. */
@@ -74,7 +84,7 @@ object QuickClient {
                 when (val code = connection.responseCode) {
                     200 -> Result.Sent to connection.inputStream.use { String(it.readBytes()) }
                     400, 401 -> Result.Failed("Home Assistant did not accept the message") to ""
-                    404 -> Result.Failed("Home Assistant has nothing for this") to ""
+                    404 -> Result.Failed(NOTHING) to ""
                     else -> Result.Failed("Home Assistant answered $code") to ""
                 }
             } finally {

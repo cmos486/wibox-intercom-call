@@ -271,3 +271,28 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   screen draws its controls and a placeholder right away and the snapshot loads on a background thread, so nothing on
   the main thread waits for the network. If it happens again, the diagnostics log of that hour says when the ring
   arrived and what the screen did.
+
+## Calls end by themselves so the intercom bus is freed (v0.1.8)
+
+- **Decision**: maximum call length as an intercom option (`max_call_seconds`, default 180, 30-600), sent as `maxCall`;
+  warning 10 s before with one "Keep going" (the count starts again, once); at the limit the app closes the session
+  and shows "Call again" (no automatic reconnect). Leaving the screen (`onStop`) hangs up at once and calls again when
+  the screen comes back (as opening the app does); 20 s without network hangs up and does not reconnect by itself.
+- **Alternatives**: a grace period before hanging up in the background (simpler to reason about without one: nobody
+  can talk to a stopped screen, and the call comes back on return); counting the limit per reconnection (a flaky
+  network would then never end a call).
+- **Firmware**: recommend `rtsp_intercom_line_max_seconds` = maximum call length + 30 s, so the app always ends first.
+
+## Automatic opening tested end to end (v0.1.8)
+
+- **Decision**: a new sealed app message `open_test`; Home Assistant answers with a `command_activity` to that phone for
+  `OpenTestActivity`, carrying a sealed, recent probe. The test counts as working only if that screen opens within 10 s
+  with a valid probe; the result and date are kept and shown in Settings, and the same test can be sent from the
+  integration's options. The permission button opens, for the installed Home Assistant app
+  (`io.homeassistant.companion.android` or `.minimal`; the beta is the same package), its **app details on Android 11+**
+  and `ACTION_MANAGE_OVERLAY_PERMISSION` with `package:` before: on the real phone (Android 15) the overlay intent with
+  `package:` of another app resolved but showed the list of every app, so the asked-for fallback never triggered.
+- **Alternatives**: keep reading the app-op (wrong on a real phone); have the phone report the result to Home Assistant
+  (not needed: the person looks at the phone).
+- A screen that opens after the 10 s still records "it works" (the latest fact wins); the test button works without
+  the Home Assistant app installed, and then fails, which is the right answer.

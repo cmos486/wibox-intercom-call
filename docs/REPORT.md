@@ -209,3 +209,25 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
 - New: Settings warns when the alarm volume is 0 or Do Not Disturb would silence rings; diagnostics share the last
   hour and log each ring decision.
 - **Not tested**: the warnings on the real phone (its alarm volume is not 0 and the ring now goes through DND).
+
+## v0.1.8: calls free the intercom bus, automatic opening tested end to end
+
+- **Tested on the Android 15 emulator** (go2rtc, fake Home Assistant, package with `maxCall` 30):
+  - the bar "The call ends in N s" with "Keep going" from 20 s; hung up at 30 s ("call ended by the app: time limit
+    30s", `peer connection CLOSED`), go2rtc consumers 0, "Call ended after 0:30..." with "Call again";
+  - "Call again", then "Keep going" at the warning: limit counted again, hung up 30 s later;
+  - Home: hung up ("screen left"), consumers 0; back from the launcher: "screen back: calling again", consumers 1;
+  - Wi-Fi and data off during a call: quiet retries, then "call ended by the app: no network for 20s"; network back:
+    no reconnect, consumers 0;
+  - test of the automatic opening: the fake Home Assistant received `open_test`; without an opening, "Last test: did
+    not open" after 10 s with the help text; with the Home Assistant app's `command_activity` simulated by adb (a
+    probe sealed with the phone's key), the test screen "It works" and Settings "Last test: it works (date)"; a probe
+    an hour old shows "Opened, but not by a valid test" and does not change the result.
+  - 48 integration tests (new: `maxCall` in the package and its range, `open_test` from the app, the options action),
+    38 app unit tests (new: limit, clamp, package, probe age).
+- **Tested on the real phone** (release build over the paired app): the permission button first opened the list of
+  every app ("Mostrar sobre otras aplicaciones"), since Android ignores `package:` there for another app; changed to the
+  Home Assistant app's details, which then opened. "Test the automatic opening" against the production Home Assistant
+  (older integration): the banner says the integration must be updated, and the last result is kept.
+- **Not tested**: the whole test through a real Home Assistant (needs this integration version installed, not done on
+  the production Home Assistant), and the call limit on the real phone.

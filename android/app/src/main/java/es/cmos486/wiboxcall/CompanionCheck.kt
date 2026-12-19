@@ -36,9 +36,17 @@ object CompanionCheck {
         }
     }
 
-    /** The system screen where the person allows it for the Home Assistant app. */
+    /**
+     * The system screen where the person allows it for the Home Assistant app: "Display over other apps" of that app,
+     * or its app details where a phone has no such screen.
+     */
     fun settingsIntent(context: Context): Intent {
-        val pkg = companion(context)
-        return if (pkg != null) Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$pkg")) else Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+        val pkg = companion(context) ?: return Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+        // Since Android 11 the overlay screen ignores "package:" for another app and shows the list of every app (seen
+        // on a real phone): the Home Assistant app's details, where the permission is one tap away, are closer.
+        if (android.os.Build.VERSION.SDK_INT >= 30) return Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
+        val overlay = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$pkg"))
+        if (overlay.resolveActivity(context.packageManager) != null) return overlay
+        return Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
     }
 }

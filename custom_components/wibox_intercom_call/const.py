@@ -12,6 +12,7 @@ CONF_NOTIFY = "notify"  # notify service names of the phones to ring
 CONF_RING_MODE = "ring_mode"  # how a ring reaches the phones: see RING_MODES (default for phones without their own)
 CONF_PHONE_MODES = "phone_ring_modes"  # {notify service: ring mode}, chosen when the phone is paired
 CONF_LIVE_RING = "live_ring"  # open the live video while it rings (may hold the intercom bus, see DESIGN)
+CONF_MAX_CALL = "max_call_seconds"  # the app hangs up a call after this long (frees the intercom bus)
 CONF_RING_TIMEOUT = "ring_timeout"  # seconds without an answer before a ring counts as missed
 CONF_ICE = "ice_servers"  # STUN/TURN urls for the app, comma separated
 CONF_QUICK = "quick_options"  # up to MAX_QUICK shortcuts shown on the ringing and call screens
@@ -27,6 +28,8 @@ RING_ACTIVE = 180  # seconds after a ring that "answered" still counts for it
 RING_MODES = ("open_app", "notify", "both")
 DEFAULT_RING_MODE = "both"
 DEFAULT_RING_TIMEOUT = 60
+DEFAULT_MAX_CALL = 180
+MAX_CALL_RANGE = (30, 600)
 DEFAULT_ICE = "stun:stun.cloudflare.com:3478"
 SIGN_SECONDS = 300  # how long a signed signalling URL can be used to open the socket
 EVENT_MAX_AGE = 30  # an event entity state older than this (restored after a restart) never rings
@@ -44,6 +47,7 @@ EVENT_BUTTON = "wibox_intercom_call_button"
 # The app that a notification opens, and the activity that shows the call.
 APP_PACKAGE = "es.cmos486.wiboxcall"
 APP_ACTIVITY = "es.cmos486.wiboxcall/.CallActivity"
+APP_OPEN_TEST = "es.cmos486.wiboxcall.OpenTestActivity"  # the screen a test of the automatic opening shows
 
 SIGNAL_PATH = "/api/webrtc/ws"  # AlexxIT/WebRTC proxy to go2rtc /api/ws
 SYSTEM_USER_NAME = "WiBox Intercom Call"

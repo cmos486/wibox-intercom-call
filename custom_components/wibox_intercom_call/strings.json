@@ -26,7 +26,8 @@
           "settings": "Phones and settings",
           "quick": "Quick options",
           "pair": "Pair a phone",
-          "test_ring": "Send a test ring"
+          "test_ring": "Send a test ring",
+          "open_test": "Test the automatic opening on a phone"
         }
       },
       "settings": {
@@ -40,11 +41,13 @@
           "snapshot_entity": "Snapshot image (optional, used when the camera gives no picture)",
           "frigate_url": "Frigate address (optional)",
           "frigate_camera": "Camera name in Frigate",
-          "live_ring": "Live video while ringing"
+          "live_ring": "Live video while ringing",
+          "max_call_seconds": "Maximum call length (seconds)"
         },
         "data_description": {
           "live_ring": "Off: the ringing phone shows only the snapshot, and the video call starts when you answer. On: live video while it rings. Warning: with the wibox-media firmware a video viewer can hold the intercom bus line, which may stop the indoor monitor from answering the call.",
-          "ring_mode": "For 'Open the app' and 'Both', on each phone: Android Settings > Apps > Home Assistant > Display over other apps must be allowed."
+          "ring_mode": "For 'Open the app' and 'Both', on each phone: Android Settings > Apps > Home Assistant > Display over other apps must be allowed.",
+          "max_call_seconds": "The app hangs up after this long (with a warning 10 seconds before and one 'Keep going'), so a forgotten call does not hold the intercom bus. Keep the firmware's rtsp_intercom_line_max_seconds a little above it."
         }
       },
       "quick": {
@@ -90,10 +93,19 @@
         "data": {
           "ring_mode": "When someone rings"
         }
+      },
+      "open_test": {
+        "title": "Test the automatic opening",
+        "description": "In Home Assistant. The Home Assistant app on the chosen phone is asked to open WiBox Call's test screen, the same way a ring opens the app. If it does not appear on the phone within about 10 seconds: on the phone, Android Settings > Apps > Home Assistant > Display over other apps must be allowed, and its battery use should be Unrestricted.",
+        "data": {
+          "phone": "Phone"
+        }
       }
     },
     "abort": {
-      "no_phones": "No phone with the Home Assistant app was found."
+      "no_phones": "No phone with the Home Assistant app was found.",
+      "open_test_sent": "Sent to {phone}. On the phone, WiBox Call should open its test screen within about 10 seconds; the app keeps the result in its Settings.",
+      "no_paired": "No phone is paired yet (Pair a phone)."
     }
   },
   "selector": {

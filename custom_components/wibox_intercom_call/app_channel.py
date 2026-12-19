@@ -10,6 +10,7 @@ Messages ("type"):
     poll      {"ring": id}    -> {"state": "ringing" | "answered" | "missed" | "unknown", "answered": bool}
     webrtc    {}              -> {"sealed": <package with {"webrtc": {...}}>}: a fresh signed signalling URL
     snapshot  {}              -> {"sealed": <package with {"jpeg": base64}>} or 404 while there is none
+    open_test {}              Home Assistant opens the app's test screen on this phone (command_activity)
 """
 
 from __future__ import annotations
@@ -29,11 +30,11 @@ from .answered import ANSWERED, mark_answered, ring_state
 from .const import APP_MESSAGE_WINDOW, APP_NONCE_KEEP, DOMAIN
 from .crypto import SealError, open_package, package_phone_id, seal
 from .quick import Seen, async_run
-from .ring import webrtc_view
+from .ring import async_open_test, webrtc_view
 
 _LOGGER = logging.getLogger(__name__)
 
-TYPES = ("button", "answered", "poll", "webrtc", "snapshot")
+TYPES = ("button", "answered", "poll", "webrtc", "snapshot", "open_test")
 
 
 async def async_setup_app_channel(hass: HomeAssistant) -> str:
@@ -78,6 +79,8 @@ async def async_setup_app_channel(hass: HomeAssistant) -> str:
             return web.json_response({"ok": True, "state": state, "answered": state == ANSWERED})
         if kind == "webrtc":
             return sealed({"webrtc": webrtc_view(hass, entry)})
+        if kind == "open_test":
+            return web.json_response({"ok": await async_open_test(hass, phone[0])})
         if kind == "snapshot":
             jpeg = hass.data[DOMAIN].get("snapshots", {}).get(entry.entry_id)
             if jpeg is None:

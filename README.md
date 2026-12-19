@@ -106,7 +106,7 @@ only use is signing the signalling addresses. It is removed with the last interc
 
 | Permission | Where | Why |
 |---|---|---|
-| Display over other apps | **Home Assistant app** (Settings > Apps > Home Assistant > Display over other apps) | Lets the Companion app open the call screen by itself (`command_activity`). Without it only the notification arrives. The app shows whether it is granted in Settings. |
+| Display over other apps | **Home Assistant app** (Settings > Apps > Home Assistant > Display over other apps) | Lets the Companion app open the call screen by itself (`command_activity`). Without it only the notification arrives. Check it with *Settings > Test the automatic opening* in the app (or Configure > *Test the automatic opening on a phone* in Home Assistant): the app's test screen must open within 10 seconds. If it does not, the app has a button to that permission screen. |
 | Notifications | WiBox Call and Home Assistant | Ring notification, missed call notification. |
 | Microphone | WiBox Call | Push-to-talk. Without it the call is listen-only. |
 | Install unknown apps | your browser / WiBox Call | Installing the APK and, later, its updates. |
@@ -120,17 +120,26 @@ connection stats (ICE state, tracks, video frames, incoming audio bytes and leve
 Share call diagnostics* exports the log of the last calls (no keys or addresses). A call whose video plays but whose
 audio stays silent for 6 seconds is started again automatically, once.
 
+### Call length and the intercom bus
+
+A call holds the intercom's bus line while it is open, so the app hangs up by itself: after the **maximum call
+length** set in Home Assistant (default 180 s, warning 10 s before, with one "Keep going"), when the screen is left
+(background, screen off; it calls again when you come back), and after 20 s without network. With the wibox-media
+firmware, set `rtsp_intercom_line_max_seconds` a little above the maximum call length (recommended: + 30 s, so 210 with
+the defaults) as a safety net for other viewers. See `docs/DESIGN.md`, "The intercom bus".
+
 ## Settings (Configure in Home Assistant)
 
 - **Phones and settings**: phones to ring; how to alert phones without their own choice from pairing (open the app,
   notification, both: default both); missed
-  after N seconds; **live video while ringing** (default off: the ringing phone shows the snapshot and the video starts
+  after N seconds; **maximum call length** (default 180 s, 30-600: the app hangs up after it); **live video while ringing** (default off: the ringing phone shows the snapshot and the video starts
   when you answer. Turning it on gives live video while it rings, but with wibox-media a video viewer can hold the
   intercom bus line and stop the indoor monitor from answering); ICE servers (default `stun:stun.cloudflare.com:3478`); an optional image entity used for the
   snapshot when the camera gives none; optional Frigate address and camera for the recording link in the history.
 - **Quick options**: up to three buttons on the ring and call screens, each running any Home Assistant action, optionally
   hold to confirm. The phone only knows their label and icon.
-- **Pair a phone**, **Send a test ring**.
+- **Pair a phone**, **Send a test ring**, **Test the automatic opening on a phone** (the phone's Home Assistant app is
+  asked to open WiBox Call's test screen; the result is kept in the app's Settings).
 
 Services: `wibox_intercom_call.test_ring`, `wibox_intercom_call.send_doorbells`. Events:
 `wibox_intercom_call_ring`, `wibox_intercom_call_answered` (`by`: phone, `intercom`, `door`),

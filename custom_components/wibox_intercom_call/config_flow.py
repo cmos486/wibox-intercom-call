@@ -25,6 +25,9 @@ from .const import (
     CONF_PHONE_MODES,
     CONF_RING_MODE,
     CONF_LIVE_RING,
+    CONF_MAX_CALL,
+    DEFAULT_MAX_CALL,
+    MAX_CALL_RANGE,
     CONF_RING_TIMEOUT,
     CONF_SNAPSHOT,
     DEFAULT_ICE,
@@ -37,7 +40,7 @@ from .const import (
 )
 from .crypto import pairing_code
 from .quick import normalize_url, open_door_option
-from .ring import async_ring, async_send_doorbells, text
+from .ring import async_open_test, async_ring, async_send_doorbells, text
 
 
 def phone_services(hass) -> list[str]:
@@ -168,7 +171,7 @@ class WiboxCallOptionsFlow(OptionsFlow):
         self._options: dict[str, Any] | None = None  # options changed during pairing, saved when the flow ends
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="init", menu_options=["settings", "quick", "pair", "test_ring"])
+        return self.async_show_menu(step_id="init", menu_options=["settings", "quick", "pair", "test_ring", "open_test"])
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         options = self.config_entry.options
@@ -178,6 +181,7 @@ class WiboxCallOptionsFlow(OptionsFlow):
             data = {k: v for k, v in options.items() if k not in optional}
             data.update(user_input)
             data[CONF_RING_TIMEOUT] = int(user_input[CONF_RING_TIMEOUT])
+            data[CONF_MAX_CALL] = int(user_input.get(CONF_MAX_CALL, DEFAULT_MAX_CALL))
             if data.get(CONF_FRIGATE_URL):
                 data[CONF_FRIGATE_URL] = normalize_url(data[CONF_FRIGATE_URL])
             return self.async_create_entry(data={k: v for k, v in data.items() if v not in ("", None)})
@@ -190,6 +194,9 @@ class WiboxCallOptionsFlow(OptionsFlow):
                 ),
                 vol.Required(CONF_RING_TIMEOUT, default=options.get(CONF_RING_TIMEOUT, DEFAULT_RING_TIMEOUT)): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=15, max=300, step=5, unit_of_measurement="s", mode=selector.NumberSelectorMode.BOX)
+                ),
+                vol.Required(CONF_MAX_CALL, default=options.get(CONF_MAX_CALL, DEFAULT_MAX_CALL)): selector.NumberSelector(
+                    selector.NumberSelectorConfig(min=MAX_CALL_RANGE[0], max=MAX_CALL_RANGE[1], step=10, unit_of_measurement="s", mode=selector.NumberSelectorMode.BOX)
                 ),
                 vol.Required(CONF_LIVE_RING, default=options.get(CONF_LIVE_RING, False)): bool,
                 vol.Required(CONF_ICE, default=options.get(CONF_ICE, DEFAULT_ICE)): str,
@@ -249,6 +256,17 @@ class WiboxCallOptionsFlow(OptionsFlow):
         """Send a test ring to the chosen phones, the way a real one arrives with the current ring mode."""
         self.hass.async_create_task(async_ring(self.hass, self.config_entry, "test"))
         return self.async_create_entry(data=self.config_entry.options)  # nothing in the options changed
+
+    async def async_step_open_test(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Ask a paired phone's Home Assistant app to open WiBox Call's test screen, as a ring would open the app."""
+        paired = sorted(self.hass.data[DOMAIN]["keys"].paired())
+        if not paired:
+            return self.async_abort(reason="no_paired")
+        if user_input is not None:
+            await async_open_test(self.hass, user_input["phone"])
+            return self.async_abort(reason="open_test_sent", description_placeholders={"phone": user_input["phone"]})
+        schema = vol.Schema({vol.Required("phone", default=paired[0]): selector.SelectSelector(selector.SelectSelectorConfig(options=paired, mode=selector.SelectSelectorMode.LIST))})
+        return self.async_show_form(step_id="open_test", data_schema=schema)
 
     async def async_step_pair(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Pair a phone: make a new key for it and show it as a QR code for the app to scan."""

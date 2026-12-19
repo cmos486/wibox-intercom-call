@@ -26,7 +26,8 @@
           "settings": "M\u00f3viles y ajustes",
           "quick": "Opciones r\u00e1pidas",
           "pair": "Emparejar un m\u00f3vil",
-          "test_ring": "Enviar un timbre de prueba"
+          "test_ring": "Enviar un timbre de prueba",
+          "open_test": "Probar apertura en un m\u00f3vil"
         }
       },
       "settings": {
@@ -40,11 +41,13 @@
           "snapshot_entity": "Imagen de snapshot (opcional, si la c\u00e1mara no da imagen)",
           "frigate_url": "Direcci\u00f3n de Frigate (opcional)",
           "frigate_camera": "Nombre de la c\u00e1mara en Frigate",
-          "live_ring": "V\u00eddeo en directo mientras suena"
+          "live_ring": "V\u00eddeo en directo mientras suena",
+          "max_call_seconds": "Duraci\u00f3n m\u00e1xima de llamada (segundos)"
         },
         "data_description": {
           "live_ring": "Apagado: el m\u00f3vil que suena muestra solo la foto y la videollamada empieza al contestar. Encendido: v\u00eddeo en directo mientras suena. Aviso: con el firmware wibox-media un visor de v\u00eddeo puede ocupar la l\u00ednea del bus del portero e impedir contestar desde el monitor f\u00edsico de casa.",
-          "ring_mode": "Para 'Abrir la app' y 'Ambos', en cada m\u00f3vil: Ajustes de Android > Aplicaciones > Home Assistant > Mostrar sobre otras apps debe estar permitido."
+          "ring_mode": "Para 'Abrir la app' y 'Ambos', en cada m\u00f3vil: Ajustes de Android > Aplicaciones > Home Assistant > Mostrar sobre otras apps debe estar permitido.",
+          "max_call_seconds": "La app cuelga pasado este tiempo (avisa 10 segundos antes y permite un \u00abSeguir\u00bb), para que una llamada olvidada no ocupe el bus del portero. Deja rtsp_intercom_line_max_seconds del firmware un poco por encima."
         }
       },
       "quick": {
@@ -90,10 +93,19 @@
         "data": {
           "ring_mode": "Cuando llamen"
         }
+      },
+      "open_test": {
+        "title": "Probar la apertura autom\u00e1tica",
+        "description": "En Home Assistant. Se pide a la app de Home Assistant del m\u00f3vil elegido que abra la pantalla de prueba de WiBox Call, igual que un timbre abre la app. Si no aparece en el m\u00f3vil en unos 10 segundos: en el m\u00f3vil, Ajustes de Android > Aplicaciones > Home Assistant > Mostrar sobre otras apps debe estar permitido, y su uso de bater\u00eda deber\u00eda ser Sin restricciones.",
+        "data": {
+          "phone": "M\u00f3vil"
+        }
       }
     },
     "abort": {
-      "no_phones": "No se ha encontrado ning\u00fan m\u00f3vil con la app de Home Assistant."
+      "no_phones": "No se ha encontrado ning\u00fan m\u00f3vil con la app de Home Assistant.",
+      "open_test_sent": "Enviado a {phone}. En el m\u00f3vil, WiBox Call deber\u00eda abrir su pantalla de prueba en unos 10 segundos; la app guarda el resultado en sus Ajustes.",
+      "no_paired": "Todav\u00eda no hay ning\u00fan m\u00f3vil emparejado (Emparejar un m\u00f3vil)."
     }
   },
   "selector": {

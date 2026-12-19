@@ -102,7 +102,7 @@
     <string name="echo_cancel">Echo cancellation</string>
     <string name="echo_cancel_help">Keeps the door\'s sound from the phone\'s speaker out of your microphone. Some phones turn your voice down as well: if you are hard to hear at the door, turn it off. Takes effect at the next call.</string>
     <string name="choose_camera">Choose an intercom</string>
-    <string name="companion_section">Ring over the lock screen</string>
+    <string name="companion_section">Automatic opening on a ring</string>
     <string name="companion_open">Open the setting</string>
     <string name="companion_missing">The Home Assistant app is not installed: rings cannot reach this phone.</string>
     <string name="pair_read_title">Code read</string>
@@ -120,4 +120,25 @@
     <string name="diag_empty">No diagnostics yet: make a call first.</string>
     <string name="warn_alarm_muted">Alarm volume is at 0: the ring may be silent. Raise it in the phone\u2019s sound settings.</string>
     <string name="warn_dnd">Do Not Disturb is on and \u201cRing during Do Not Disturb\u201d is off: rings will be silent.</string>
+    <string name="limit_warning">The call ends in %1$d s</string>
+    <string name="keep_going">Keep going</string>
+    <string name="ended_limit">Call ended after %1$d:%2$02d, the maximum length set in Home Assistant, so the intercom line is free again.</string>
+    <string name="ended_network">Call ended: no network for 20 seconds.</string>
+    <string name="ended_background">Call ended: the screen was left.</string>
+    <string name="reconnect">Call again</string>
+    <string name="open_test_title">Automatic opening</string>
+    <string name="open_test_ok_title">It works</string>
+    <string name="open_test_ok_text">Home Assistant opened this screen by itself, as it will when someone rings. You can close it.</string>
+    <string name="open_test_bad_title">Opened, but not by a valid test</string>
+    <string name="open_test_bad_text">This screen was opened without a recent test from Home Assistant for this phone. Start the test again from Settings.</string>
+    <string name="open_test_fail_help">The test screen did not open within 10 seconds. Check, on this phone: Android Settings > Apps > Home Assistant > Display over other apps (allowed), and its battery use (Unrestricted). Then test again.</string>
+    <string name="open_test_button">Test the automatic opening</string>
+    <string name="open_test_never">Not tested yet</string>
+    <string name="open_test_testing">Testing\u2026 the test screen should open within 10 seconds</string>
+    <string name="open_test_last_ok">Last test: it works (%1$s)</string>
+    <string name="open_test_last_failed">Last test: did not open (%1$s)</string>
+    <string name="open_test_ok_hint">A ring opens this app by itself over the lock screen.</string>
+    <string name="open_test_not_sent">The test could not be asked: %1$s</string>
+    <string name="pair_again">pair this phone again</string>
+    <string name="open_test_old_integration">The test needs WiBox Intercom Call 0.1.8 or later in Home Assistant: update the integration and test again.</string>
 </resources>

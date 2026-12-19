@@ -19,6 +19,8 @@
         <activity android:name=".InfoActivity" android:exported="false" />
         <activity android:name=".SoundActivity" android:exported="false" />
         <activity android:name=".HistoryActivity" android:exported="false" />
+        <!-- Opened by the Home Assistant app (command_activity) for a test of the automatic opening. -->
+        <activity android:name=".OpenTestActivity" android:exported="true" android:excludeFromRecents="true" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updates"

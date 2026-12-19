@@ -81,6 +81,25 @@ call otherwise. A network change while it rings does not open one either. If the
 monitor (`physical_handset_answered`) or ends while the phone rings, the poll closes the ring screen and the phone has
 never touched the stream. `liveRing` is an intercom option sent in the package (missing in older packages: off).
 
+A call must not hold the line either. The app closes the WebRTC session (signalling WebSocket and PeerConnection, so
+go2rtc drops its consumer and stops pulling the RTSP stream) whenever nobody can be on the call:
+
+- **Maximum call length** (`maxCall` in the package, intercom option, default 180 s, 30-600): 10 s before it a bar says
+  "The call ends in N s" with one "Keep going" that starts the count again; at the limit the app hangs up and shows
+  "Call again". Quiet reconnects within a call do not restart the count.
+- **Screen left** (`onStop`: background, screen off, lock): hung up at once, and called again when the screen comes
+  back. While it rings with live video, the video session is closed; the answer opens the call.
+- **Network lost** for 20 s: hung up, and nothing reconnects by itself when the network returns.
+- **Any exit** (hang-up button, back, the activity destroyed) goes through `onStop`/`onDestroy`, which close the
+  session; if the process is killed, the sockets die with it and go2rtc drops the consumer when the connection times out.
+
+The firmware has its own safety net, `rtsp_intercom_line_max_seconds` (wibox-media `sip_media.conf`, default 180): a
+viewer that stays connected longer loses the bus line, which stays off until every client has disconnected. Set it a
+little **above** the app's maximum call length (recommended: maximum call length + 30 s, so 210 s with the defaults):
+the app then always hangs up first, cleanly, and the firmware only steps in for a viewer that is not this app (a
+dashboard card) or a phone that vanished without closing. With the firmware value below the app's, a long call loses
+the door's audio and the microphone before the app's warning.
+
 ## WebRTC
 
 Signalling is exactly the wibox-intercom-video-card's, which works with this go2rtc/WiBox setup:
@@ -116,8 +135,21 @@ only when the socket opens. The user is created on the first setup and removed w
 
 The app posts sealed messages to a webhook whose id it gets in the package (`local_only = False`). Each carries the
 time and a random id: messages older than 2 minutes or seen in the last 10 are refused. Types: `button`, `answered`,
-`poll` (-> ring state), `webrtc` (-> sealed `{webrtc}`), `snapshot` (-> sealed base64 JPEG). Answers that carry
-anything for the phone are sealed with its key.
+`poll` (-> ring state), `webrtc` (-> sealed `{webrtc}`), `snapshot` (-> sealed base64 JPEG), `open_test` (Home
+Assistant sends that phone a `command_activity` for the app's `OpenTestActivity`, with a sealed probe
+`{"probe": true, "issued": t}`). Answers that carry anything for the phone are sealed with its key.
+
+### Test of the automatic opening
+
+Whether the Home Assistant app may "Display over other apps" cannot be read reliably from another app, so it is tested
+end to end: Settings > "Test the automatic opening" sends `open_test`; the Home Assistant app opens `OpenTestActivity`
+the way a ring opens the call screen; the screen opens the probe with the phone's key and checks it is under 2 minutes
+old. Opened within 10 s: "it works", with the date; otherwise "did not open", with what to check (the permission, the
+Home Assistant app's battery set to Unrestricted) and a button to the permission screen of the installed Home Assistant
+app: its app details on Android 11+ (there the overlay screen ignores `package:` for another app and lists every app,
+seen on a real phone), `ACTION_MANAGE_OVERLAY_PERMISSION` with `package:` before. A Home Assistant without `open_test`
+(older integration, 404) is reported as "update the integration", and the last result is left as it was. The
+same test can be sent from Home Assistant: Configure > "Test the automatic opening on a phone".
 
 ## Formats
 

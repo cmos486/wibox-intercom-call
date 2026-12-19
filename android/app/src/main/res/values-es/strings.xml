@@ -101,7 +101,7 @@
     <string name="echo_cancel">Cancelaci\u00f3n de eco</string>
     <string name="echo_cancel_help">Evita que el sonido de la puerta del altavoz entre en tu micr\u00f3fono. Algunos m\u00f3viles tambi\u00e9n bajan tu voz: si en la puerta se te oye mal, desact\u00edvala. Se aplica en la siguiente llamada.</string>
     <string name="choose_camera">Elige un portero</string>
-    <string name="companion_section">Llamada sobre la pantalla de bloqueo</string>
+    <string name="companion_section">Apertura autom\u00e1tica al llamar</string>
     <string name="companion_open">Abrir el ajuste</string>
     <string name="companion_missing">La app de Home Assistant no est\u00e1 instalada: los timbres no pueden llegar a este m\u00f3vil.</string>
     <string name="pair_read_title">C\u00f3digo le\u00eddo</string>
@@ -119,4 +119,25 @@
     <string name="diag_empty">Todav\u00eda no hay diagn\u00f3stico: haz antes una llamada.</string>
     <string name="warn_alarm_muted">El volumen de alarma est\u00e1 a 0: el timbre puede no sonar. S\u00fabelo en los ajustes de sonido del tel\u00e9fono.</string>
     <string name="warn_dnd">No molestar est\u00e1 activo y \u201cSonar en No molestar\u201d est\u00e1 desactivado: los timbres no sonar\u00e1n.</string>
+    <string name="limit_warning">La llamada termina en %1$d s</string>
+    <string name="keep_going">Seguir</string>
+    <string name="ended_limit">Llamada terminada a los %1$d:%2$02d, la duraci\u00f3n m\u00e1xima fijada en Home Assistant, para dejar libre la l\u00ednea del portero.</string>
+    <string name="ended_network">Llamada terminada: 20 segundos sin red.</string>
+    <string name="ended_background">Llamada terminada: se sali\u00f3 de la pantalla.</string>
+    <string name="reconnect">Volver a llamar</string>
+    <string name="open_test_title">Apertura autom\u00e1tica</string>
+    <string name="open_test_ok_title">Funciona</string>
+    <string name="open_test_ok_text">Home Assistant ha abierto esta pantalla por s\u00ed solo, como har\u00e1 cuando llamen. Puedes cerrarla.</string>
+    <string name="open_test_bad_title">Abierta, pero no por una prueba v\u00e1lida</string>
+    <string name="open_test_bad_text">Esta pantalla se abri\u00f3 sin una prueba reciente de Home Assistant para este m\u00f3vil. Vuelve a lanzar la prueba desde Ajustes.</string>
+    <string name="open_test_fail_help">La pantalla de prueba no se abri\u00f3 en 10 segundos. Revisa en este m\u00f3vil: Ajustes de Android > Aplicaciones > Home Assistant > Mostrar sobre otras apps (permitido) y su uso de bater\u00eda (Sin restricciones). Luego vuelve a probar.</string>
+    <string name="open_test_button">Probar apertura autom\u00e1tica</string>
+    <string name="open_test_never">Todav\u00eda sin probar</string>
+    <string name="open_test_testing">Probando\u2026 la pantalla de prueba deber\u00eda abrirse en 10 segundos</string>
+    <string name="open_test_last_ok">\u00daltima prueba: funciona (%1$s)</string>
+    <string name="open_test_last_failed">\u00daltima prueba: no se abri\u00f3 (%1$s)</string>
+    <string name="open_test_ok_hint">Un timbre abre esta app por s\u00ed sola sobre la pantalla de bloqueo.</string>
+    <string name="open_test_not_sent">No se pudo pedir la prueba: %1$s</string>
+    <string name="pair_again">vuelve a emparejar este m\u00f3vil</string>
+    <string name="open_test_old_integration">La prueba necesita WiBox Intercom Call 0.1.8 o posterior en Home Assistant: actualiza la integraci\u00f3n y vuelve a probar.</string>
 </resources>

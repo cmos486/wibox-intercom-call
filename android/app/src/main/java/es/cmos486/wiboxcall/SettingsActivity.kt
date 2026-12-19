@@ -15,6 +15,15 @@ class SettingsActivity : Activity() {
     private lateinit var list: LinearLayout
     private lateinit var companionStatus: android.widget.TextView
     private lateinit var companionBox: LinearLayout
+    private lateinit var openTestStatus: android.widget.TextView
+    private lateinit var openTestHelp: android.widget.TextView
+    private lateinit var openTestButton: android.widget.Button
+    private lateinit var permissionButton: android.widget.Button
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val openTestTimeout = Runnable {
+        if (OpenTest.pending(this)) { OpenTest.failed(this); DiagLog.log(this, "open test: the test screen did not open within ${OpenTest.WAIT_MILLIS / 1000}s") }
+        if (!isDestroyed) refresh()
+    }
     private lateinit var ringWarning: android.widget.TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,16 +60,24 @@ class SettingsActivity : Activity() {
             addView(Ui.button(this@SettingsActivity, getString(R.string.sound_title), Ui.Kind.TONAL) {
                 startActivity(Intent(this@SettingsActivity, SoundActivity::class.java))
             }, Ui.lp(context = this@SettingsActivity, top = 10))
-            // Not next to pairing: an informative note, hidden when the permission can be read as granted.
+            // The automatic opening (a ring opening this app through the Home Assistant app): tested end to end, since
+            // another app's permission cannot be read reliably.
             companionBox = LinearLayout(this@SettingsActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(Ui.text(this@SettingsActivity, getString(R.string.companion_section), 14f, Ui.MUTED, bold = true).apply { setPadding(dp(4), dp(24), 0, dp(8)) })
                 addView(Ui.card(this@SettingsActivity) {
-                    companionStatus = Ui.text(this@SettingsActivity, "", 15f, Ui.MUTED)
-                    addView(companionStatus)
-                    addView(Ui.button(this@SettingsActivity, getString(R.string.companion_open), Ui.Kind.TONAL) {
+                    openTestStatus = Ui.text(this@SettingsActivity, "", 15f, bold = true)
+                    addView(openTestStatus)
+                    companionStatus = Ui.text(this@SettingsActivity, "", 14f, Ui.MUTED)
+                    addView(companionStatus, Ui.lp(context = this@SettingsActivity, top = 6))
+                    openTestHelp = Ui.text(this@SettingsActivity, getString(R.string.open_test_fail_help), 14f, Ui.AMBER)
+                    addView(openTestHelp, Ui.lp(context = this@SettingsActivity, top = 6))
+                    openTestButton = Ui.button(this@SettingsActivity, getString(R.string.open_test_button), Ui.Kind.PRIMARY) { runOpenTest() }
+                    addView(openTestButton, Ui.lp(context = this@SettingsActivity, top = 10))
+                    permissionButton = Ui.button(this@SettingsActivity, getString(R.string.companion_open), Ui.Kind.TONAL) {
                         runCatching { startActivity(CompanionCheck.settingsIntent(this@SettingsActivity)) }
-                    }, Ui.lp(context = this@SettingsActivity, top = 8))
+                    }
+                    addView(permissionButton, Ui.lp(context = this@SettingsActivity, top = 8))
                 })
             }
             addView(companionBox)
@@ -92,6 +109,32 @@ class SettingsActivity : Activity() {
         Banner.showPending(this)
     }
 
+    /** Ask Home Assistant to have the Home Assistant app open the test screen; it worked if that happens within 10 s. */
+    private fun runOpenTest() {
+        val config = Doorbell(this).list().firstOrNull() ?: return
+        OpenTest.requested(this)
+        DiagLog.log(this, "open test: asked Home Assistant")
+        refresh()
+        Thread {
+            val sent = QuickClient.openTest(config)
+            runOnUiThread {
+                if (sent !is QuickClient.Result.Sent && OpenTest.pending(this)) {
+                    OpenTest.notAsked(this)
+                    val reason = (sent as? QuickClient.Result.Failed)?.reason
+                    DiagLog.log(this, "open test: Home Assistant was not asked (${reason ?: sent})")
+                    Banner.show(this, if (reason == QuickClient.OLD_INTEGRATION) getString(R.string.open_test_old_integration)
+                        else getString(R.string.open_test_not_sent, reason ?: getString(R.string.pair_again)))
+                    handler.removeCallbacks(openTestTimeout)
+                    if (!isDestroyed) refresh()
+                }
+            }
+        }.start()
+        handler.removeCallbacks(openTestTimeout)
+        handler.postDelayed(openTestTimeout, OpenTest.WAIT_MILLIS)
+    }
+
+    override fun onDestroy() { handler.removeCallbacks(openTestTimeout); super.onDestroy() }
+
     private fun shareDiagnostics() {
         val text = DiagLog.recent(this, DIAG_MINUTES)
         if (text.isBlank()) { Banner.show(this, getString(R.string.diag_empty)); return }
@@ -112,8 +155,26 @@ class SettingsActivity : Activity() {
         ringWarning.text = warnings.joinToString("\n")
         ringWarning.visibility = if (warnings.isEmpty()) View.GONE else View.VISIBLE
         val companion = CompanionCheck.state(this)
-        companionBox.visibility = if (companion == CompanionCheck.State.ALLOWED) View.GONE else View.VISIBLE
-        companionStatus.text = getString(if (companion == CompanionCheck.State.NOT_INSTALLED) R.string.companion_missing else R.string.companion_info)
+        val result = OpenTest.result(this)
+        val at = OpenTest.at(this)
+        val `when` = if (at > 0) android.text.format.DateUtils.formatDateTime(this, at, android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME) else ""
+        openTestStatus.text = when (result) {
+            OpenTest.Result.NEVER -> getString(R.string.open_test_never)
+            OpenTest.Result.TESTING -> getString(R.string.open_test_testing)
+            OpenTest.Result.OK -> getString(R.string.open_test_last_ok, `when`)
+            OpenTest.Result.FAILED -> getString(R.string.open_test_last_failed, `when`)
+        }
+        openTestStatus.setTextColor(when (result) { OpenTest.Result.OK -> Ui.GREEN; OpenTest.Result.FAILED -> Ui.AMBER; else -> Ui.TEXT })
+        companionStatus.text = getString(when {
+            companion == CompanionCheck.State.NOT_INSTALLED -> R.string.companion_missing
+            result == OpenTest.Result.OK -> R.string.open_test_ok_hint
+            else -> R.string.companion_info
+        })
+        openTestHelp.visibility = if (result == OpenTest.Result.FAILED) View.VISIBLE else View.GONE
+        permissionButton.visibility = if (result == OpenTest.Result.OK) View.GONE else View.VISIBLE
+        val canTest = Doorbell(this).list().isNotEmpty()
+        openTestButton.isEnabled = canTest && result != OpenTest.Result.TESTING
+        openTestButton.alpha = if (openTestButton.isEnabled) 1f else 0.5f
         list.removeAllViews()
         val doorbells = Doorbell(this).list()
         if (doorbells.isEmpty()) {

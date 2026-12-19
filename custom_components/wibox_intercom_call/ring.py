@@ -16,6 +16,9 @@ from .const import (
     CONF_CAMERA,
     CONF_ICE,
     CONF_LIVE_RING,
+    CONF_MAX_CALL,
+    DEFAULT_MAX_CALL,
+    APP_OPEN_TEST,
     CONF_NAME,
     CONF_NOTIFY,
     CONF_PHONE_MODES,
@@ -71,6 +74,7 @@ def build_package(hass: HomeAssistant, entry: ConfigEntry, ring: bool = False, r
             "ring": ring,
             "ringId": ring_id,
             "liveRing": bool(entry.options.get(CONF_LIVE_RING, False)),
+            "maxCall": max_call(entry),
             "webrtc": webrtc_view(hass, entry),
             "buttons": public_view(entry),
             "ha": base_url(hass),
@@ -96,6 +100,34 @@ def direct_payload(packages: list[str]) -> dict:
             "intent_extras": ",".join(f"blob{'' if i == 0 else i}:{package}:String" for i, package in enumerate(packages)),
         },
     }
+
+
+def max_call(entry: ConfigEntry) -> int:
+    """Seconds after which the app hangs up a call, so a forgotten call does not hold the intercom bus."""
+    return int(entry.options.get(CONF_MAX_CALL, DEFAULT_MAX_CALL))
+
+
+def open_test_payload(package: str) -> dict:
+    """A `command_activity` that opens the app's test screen: the same way a ring opens the app, without ringing."""
+    return {
+        "message": "command_activity",
+        "data": {
+            "intent_package_name": APP_PACKAGE,
+            "intent_class_name": APP_OPEN_TEST,
+            "intent_action": "android.intent.action.MAIN",
+            "intent_extras": f"probe:{package}:String",
+        },
+    }
+
+
+async def async_open_test(hass: HomeAssistant, service: str) -> bool:
+    """Ask the Home Assistant app on this phone to open WiBox Call's test screen. False when the phone is not paired."""
+    paired = hass.data[DOMAIN]["keys"].get(service)
+    if paired is None:
+        return False
+    body = json.dumps({"probe": True, "issued": int(time.time())}, separators=(",", ":")).encode()
+    await _notify(hass, service, open_test_payload(seal(paired[0], paired[1], body)))
+    return True
 
 
 def tag(entry: ConfigEntry) -> str:

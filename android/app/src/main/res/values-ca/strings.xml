@@ -101,7 +101,7 @@
     <string name="echo_cancel">Cancel\u00b7laci\u00f3 d\'eco</string>
     <string name="echo_cancel_help">Evita que el so de la porta de l\'altaveu entri al teu micr\u00f2fon. Alguns m\u00f2bils tamb\u00e9 abaixen la teva veu: si a la porta se\'t sent malament, desactiva-la. S\'aplica a la trucada seg\u00fcent.</string>
     <string name="choose_camera">Tria un porter</string>
-    <string name="companion_section">Trucada sobre la pantalla de bloqueig</string>
+    <string name="companion_section">Obertura autom\u00e0tica en trucar</string>
     <string name="companion_open">Obre l\'ajust</string>
     <string name="companion_missing">L\'app de Home Assistant no est\u00e0 instal\u00b7lada: els timbres no poden arribar a aquest m\u00f2bil.</string>
     <string name="pair_read_title">Codi llegit</string>
@@ -119,4 +119,25 @@
     <string name="diag_empty">Encara no hi ha diagn\u00f2stic: fes abans una trucada.</string>
     <string name="warn_alarm_muted">El volum d\u2019alarma \u00e9s a 0: el timbre pot no sonar. Apuja\u2019l als ajustos de so del tel\u00e8fon.</string>
     <string name="warn_dnd">No molestis est\u00e0 actiu i \u201cSona en No molestis\u201d est\u00e0 desactivat: els timbres no sonaran.</string>
+    <string name="limit_warning">La trucada acaba en %1$d s</string>
+    <string name="keep_going">Continua</string>
+    <string name="ended_limit">Trucada acabada als %1$d:%2$02d, la durada m\u00e0xima fixada a Home Assistant, per deixar lliure la l\u00ednia del porter.</string>
+    <string name="ended_network">Trucada acabada: 20 segons sense xarxa.</string>
+    <string name="ended_background">Trucada acabada: s\u2019ha sortit de la pantalla.</string>
+    <string name="reconnect">Torna a trucar</string>
+    <string name="open_test_title">Obertura autom\u00e0tica</string>
+    <string name="open_test_ok_title">Funciona</string>
+    <string name="open_test_ok_text">Home Assistant ha obert aquesta pantalla tot sol, com far\u00e0 quan truquin. La pots tancar.</string>
+    <string name="open_test_bad_title">Oberta, per\u00f2 no per una prova v\u00e0lida</string>
+    <string name="open_test_bad_text">Aquesta pantalla s\u2019ha obert sense una prova recent de Home Assistant per a aquest m\u00f2bil. Torna a llan\u00e7ar la prova des dels Ajustos.</string>
+    <string name="open_test_fail_help">La pantalla de prova no s\u2019ha obert en 10 segons. Revisa en aquest m\u00f2bil: Configuraci\u00f3 d\u2019Android > Aplicacions > Home Assistant > Mostra sobre altres apps (perm\u00e8s) i l\u2019\u00fas de bateria (Sense restriccions). Despr\u00e9s torna a provar.</string>
+    <string name="open_test_button">Prova l\u2019obertura autom\u00e0tica</string>
+    <string name="open_test_never">Encara sense provar</string>
+    <string name="open_test_testing">Provant\u2026 la pantalla de prova s\u2019hauria d\u2019obrir en 10 segons</string>
+    <string name="open_test_last_ok">Darrera prova: funciona (%1$s)</string>
+    <string name="open_test_last_failed">Darrera prova: no s\u2019ha obert (%1$s)</string>
+    <string name="open_test_ok_hint">Un timbre obre aquesta app tota sola sobre la pantalla de bloqueig.</string>
+    <string name="open_test_not_sent">No s\u2019ha pogut demanar la prova: %1$s</string>
+    <string name="pair_again">torna a emparellar aquest m\u00f2bil</string>
+    <string name="open_test_old_integration">La prova necessita WiBox Intercom Call 0.1.8 o posterior a Home Assistant: actualitza la integraci\u00f3 i torna a provar.</string>
 </resources>
