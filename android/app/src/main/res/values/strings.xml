@@ -118,4 +118,6 @@
     <string name="diag_help">A log of the last calls (connection, tracks, incoming audio and video bytes), without keys or addresses. During a call, a long press on the timer shows it live.</string>
     <string name="diag_share">Share call diagnostics</string>
     <string name="diag_empty">No diagnostics yet: make a call first.</string>
+    <string name="warn_alarm_muted">Alarm volume is at 0: the ring may be silent. Raise it in the phone\u2019s sound settings.</string>
+    <string name="warn_dnd">Do Not Disturb is on and \u201cRing during Do Not Disturb\u201d is off: rings will be silent.</string>
 </resources>

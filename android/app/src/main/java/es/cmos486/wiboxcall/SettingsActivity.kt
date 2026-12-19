@@ -15,6 +15,7 @@ class SettingsActivity : Activity() {
     private lateinit var list: LinearLayout
     private lateinit var companionStatus: android.widget.TextView
     private lateinit var companionBox: LinearLayout
+    private lateinit var ringWarning: android.widget.TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +45,9 @@ class SettingsActivity : Activity() {
                 })
                 addView(Ui.text(this@SettingsActivity, getString(R.string.echo_cancel_help), 13f, Ui.MUTED).apply { setPadding(dp(6), dp(2), 0, 0) })
             })
+            // Why the ring would be silent, said where the sound settings are.
+            ringWarning = Ui.text(this@SettingsActivity, "", 14f, Ui.AMBER).apply { setPadding(dp(6), dp(10), dp(6), 0) }
+            addView(ringWarning)
             addView(Ui.button(this@SettingsActivity, getString(R.string.sound_title), Ui.Kind.TONAL) {
                 startActivity(Intent(this@SettingsActivity, SoundActivity::class.java))
             }, Ui.lp(context = this@SettingsActivity, top = 10))
@@ -89,7 +93,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun shareDiagnostics() {
-        val text = DiagLog.text(this)
+        val text = DiagLog.recent(this, DIAG_MINUTES)
         if (text.isBlank()) { Banner.show(this, getString(R.string.diag_empty)); return }
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_SUBJECT, "WiBox Call diagnostics ${BuildConfig.VERSION_NAME}")
@@ -100,6 +104,13 @@ class SettingsActivity : Activity() {
     private fun refresh() {
         // Another app's permission can only be read on a best-effort basis (seen wrong on a real phone): only a clear
         // "allowed" hides the note, anything else is information, never an error.
+        val warnings = mutableListOf<String>()
+        if (RingPlayer.alarmMuted(this)) warnings += getString(R.string.warn_alarm_muted)
+        val filter = (getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager).currentInterruptionFilter
+        if (filter != android.app.NotificationManager.INTERRUPTION_FILTER_ALL && filter != android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN && !RingSettings(this).ringInDnd)
+            warnings += getString(R.string.warn_dnd)
+        ringWarning.text = warnings.joinToString("\n")
+        ringWarning.visibility = if (warnings.isEmpty()) View.GONE else View.VISIBLE
         val companion = CompanionCheck.state(this)
         companionBox.visibility = if (companion == CompanionCheck.State.ALLOWED) View.GONE else View.VISIBLE
         companionStatus.text = getString(if (companion == CompanionCheck.State.NOT_INSTALLED) R.string.companion_missing else R.string.companion_info)
@@ -125,4 +136,6 @@ class SettingsActivity : Activity() {
             list.addView(row, Ui.lp(context = this, bottom = 8))
         }
     }
+
+    private companion object { const val DIAG_MINUTES = 60 }
 }

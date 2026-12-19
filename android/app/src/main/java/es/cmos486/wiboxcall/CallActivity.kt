@@ -563,7 +563,7 @@ class CallActivity : Activity() {
         videoView.clipToOutline = true
         fitVideo()
         positionBadge()
-        ringPlayer = RingPlayer(this).also { it.start(RingSettings(this)) }
+        ringPlayer = RingPlayer(this).also { player -> runCatching { player.start(RingSettings(this)) }.onSuccess { mark(it) }.onFailure { mark("ring failed: ${it.javaClass.simpleName}") } }
         window.decorView.postDelayed(ringTimeout, RingSettings(this).ringSeconds * 1000L)
     }
 

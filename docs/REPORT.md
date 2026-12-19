@@ -195,3 +195,17 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
   - a normal call: no retry, log shows `tracks=VA audioBytes=93184 codec=audio/PCMA level=0.123` after 11 s.
   - 45 integration tests, 34 app unit tests (new: the silent-audio rule and the diagnostics line).
 - **Not tested**: the original 4G case on the real phone (the next time it happens, share the diagnostics).
+
+## v0.1.7: the ring sounds in Do Not Disturb
+
+- **Silent ring, cause confirmed** on the real phone (Android, Do Not Disturb in priority mode): logcat showed the ring
+  stopping at "Do Not Disturb" (off by default), then, with it on, at "silent mode" because Do Not Disturb reports the
+  ringer as silent (`ring silent (silent mode) dnd=2 ringer=0 alarmVol=3/7`). Fixed (see DECISIONS).
+- **Tested on the real phone** (locked, Do Not Disturb on, test ring from Home Assistant, release build installed over
+  the paired app): `ring sound dnd=2 ringer=0 alarmVol=3/7 at 146 ms`; the owner confirmed sound and vibration.
+- **Black screen over the lock screen**: not reproduced in three test rings on the same phone; recorded as not
+  confirmed. The ring screen already paints at once with a placeholder (screenshots of the locked phone and the
+  emulator), the snapshot arrives later.
+- New: Settings warns when the alarm volume is 0 or Do Not Disturb would silence rings; diagnostics share the last
+  hour and log each ring decision.
+- **Not tested**: the warnings on the real phone (its alarm volume is not 0 and the ring now goes through DND).

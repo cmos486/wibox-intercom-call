@@ -117,4 +117,6 @@
     <string name="diag_help">Un registro de las \u00faltimas llamadas (conexi\u00f3n, pistas, bytes de audio y v\u00eddeo recibidos), sin claves ni direcciones. Durante una llamada, una pulsaci\u00f3n larga en el contador lo muestra en directo.</string>
     <string name="diag_share">Compartir diagn\u00f3stico de llamadas</string>
     <string name="diag_empty">Todav\u00eda no hay diagn\u00f3stico: haz antes una llamada.</string>
+    <string name="warn_alarm_muted">El volumen de alarma est\u00e1 a 0: el timbre puede no sonar. S\u00fabelo en los ajustes de sonido del tel\u00e9fono.</string>
+    <string name="warn_dnd">No molestar est\u00e1 activo y \u201cSonar en No molestar\u201d est\u00e1 desactivado: los timbres no sonar\u00e1n.</string>
 </resources>

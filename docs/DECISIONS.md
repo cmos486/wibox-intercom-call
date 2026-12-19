@@ -247,3 +247,27 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   with sound, video frames arrive but no audio byte after 6 s, the call is started again, once per call.
 - **Alternatives**: an always-on overlay (clutters the call); retrying until audio arrives (a camera without audio
   would loop).
+
+## The ring is heard in Do Not Disturb by default (v0.1.7)
+
+- **Seen on a real phone kept in Do Not Disturb (priority mode, alarms allowed)**: the ring screen woke the phone but
+  never made a sound or vibrated. **Confirmed cause** (logcat, two gates in `RingPlayer.start`): "Ring during Do Not
+  Disturb" was off by default, so the ring returned before playing; with it on, Android also reports the ringer as
+  silent in Do Not Disturb (`dnd=2 ringer=0`), so the "respect silent mode" check cut it again.
+- **Decision**: "Ring during Do Not Disturb" is on by default (a doorbell is like an alarm, and the sound already goes
+  over the alarm stream); when Do Not Disturb is on and the ring may go through it, the silent-mode check is skipped.
+  Settings warns when the alarm volume is 0 or when Do Not Disturb would keep rings quiet. Every ring logs its
+  decision (`ring sound|silent|vibrate only`, DND filter, ringer mode, alarm volume) to the diagnostics log, and the
+  shared diagnostics cover the last 60 minutes.
+- **Alternatives**: asking for Do Not Disturb access (not needed: alarms pass a priority Do Not Disturb that allows
+  them, and "total silence" blocks alarms anyway); keeping the old default (the person never hears the door).
+
+## Black ring screen over the lock screen: not reproduced (v0.1.7), cause not confirmed
+
+- **Seen once**: on a locked phone the ring showed the status bar and a black, unresponsive screen. **Not reproduced**
+  in three test rings on the same phone (cold start, warm process, app in the background) nor on a PIN-locked
+  emulator: the window was shown over the keyguard (`isKeyguardShowing=true`, focus on the call screen) each time.
+- **Checked**: `setShowWhenLocked`/`setTurnScreenOn` are called in `onCreate` before the content is set; the ring
+  screen draws its controls and a placeholder right away and the snapshot loads on a background thread, so nothing on
+  the main thread waits for the network. If it happens again, the diagnostics log of that hour says when the ring
+  arrived and what the screen did.

@@ -117,4 +117,6 @@
     <string name="diag_help">Un registre de les darreres trucades (connexi\u00f3, pistes, bytes d\'\u00e0udio i v\u00eddeo rebuts), sense claus ni adreces. Durant una trucada, una pulsaci\u00f3 llarga al comptador el mostra en directe.</string>
     <string name="diag_share">Comparteix el diagn\u00f2stic de trucades</string>
     <string name="diag_empty">Encara no hi ha diagn\u00f2stic: fes abans una trucada.</string>
+    <string name="warn_alarm_muted">El volum d\u2019alarma \u00e9s a 0: el timbre pot no sonar. Apuja\u2019l als ajustos de so del tel\u00e8fon.</string>
+    <string name="warn_dnd">No molestis est\u00e0 actiu i \u201cSona en No molestis\u201d est\u00e0 desactivat: els timbres no sonaran.</string>
 </resources>

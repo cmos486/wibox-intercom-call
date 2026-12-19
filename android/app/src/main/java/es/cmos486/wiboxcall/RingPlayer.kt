@@ -66,9 +66,12 @@ class RingSettings(context: Context) {
         get() = prefs.getBoolean("ring_on_silent", false)
         set(v) = prefs.edit().putBoolean("ring_on_silent", v).apply()
 
-    /** Ring through Do Not Disturb. Off by default. (Android's "total silence" blocks alarms too, whatever this says.) */
+    /**
+     * Ring through Do Not Disturb. On by default since v0.1.6: a doorbell is like an alarm, and a phone kept in Do Not
+     * Disturb never heard it otherwise. (Android's "total silence" blocks alarms too, whatever this says.)
+     */
     var ringInDnd: Boolean
-        get() = prefs.getBoolean("ring_in_dnd", false)
+        get() = prefs.getBoolean("ring_in_dnd", true)
         set(v) = prefs.edit().putBoolean("ring_in_dnd", v).apply()
 
     companion object { const val INFINITE_REPEAT = 11 }
@@ -93,8 +96,8 @@ class RingPlayer(context: Context) {
 
     init {
         // The app may have been closed during a ring, before it could put the alarm volume back.
-        val backup = prefs.getInt(BACKUP, -1)
-        if (backup >= 0) { setAlarmVolume(backup); prefs.edit().remove(BACKUP).apply() }
+        val backup = prefs.getInt(K.BACKUP, -1)
+        if (backup >= 0) { setAlarmVolume(backup); prefs.edit().remove(K.BACKUP).apply() }
     }
 
     /**
@@ -102,18 +105,30 @@ class RingPlayer(context: Context) {
      * respected unless the person chose otherwise: Do Not Disturb keeps it silent, silent mode keeps it silent, and
      * vibrate mode lets only the vibration through.
      */
-    fun start(settings: RingSettings) {
+    fun start(settings: RingSettings): String {
         val notifications = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
         val filter = notifications.currentInterruptionFilter
         val doNotDisturb = filter != android.app.NotificationManager.INTERRUPTION_FILTER_ALL && filter != android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN
-        if (doNotDisturb && !settings.ringInDnd) return
-        if (!settings.ringOnSilent) {
+        val state = "dnd=$filter ringer=${audio.ringerMode} alarmVol=${audio.getStreamVolume(AudioManager.STREAM_ALARM)}/${audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)}"
+        if (doNotDisturb && !settings.ringInDnd) return "ring silent (Do Not Disturb) $state"
+        // Do Not Disturb also reports the ringer as silent: once the ring may go through it, that is not the person's
+        // silent mode, so it is not checked again (seen on a real phone: dnd=2 ringer=0 kept every ring quiet).
+        if (!settings.ringOnSilent && !doNotDisturb) {
             when (audio.ringerMode) {
-                AudioManager.RINGER_MODE_SILENT -> return
-                AudioManager.RINGER_MODE_VIBRATE -> { vibrate(settings.vibration.timings, repeatIndex = 0); return }
+                AudioManager.RINGER_MODE_SILENT -> return "ring silent (silent mode) $state"
+                AudioManager.RINGER_MODE_VIBRATE -> { vibrate(settings.vibration.timings, repeatIndex = 0); return "ring vibrate only $state" }
             }
         }
-        play(settings, repeat = true, vibrate = true)
+        return try {
+            play(settings, repeat = true, vibrate = true); "ring sound $state"
+        } catch (e: Exception) {
+            vibrate(settings.vibration.timings, repeatIndex = 0); "ring sound failed (${e.javaClass.simpleName}) $state"
+        }
+    }
+
+    companion object {
+        /** The alarm stream is muted: the ring would play at volume 0 if Android refuses to raise it. */
+        fun alarmMuted(context: Context) = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).getStreamVolume(AudioManager.STREAM_ALARM) == 0
     }
 
     /** One go of the sound, at the chosen volume, for the settings. */
@@ -130,7 +145,7 @@ class RingPlayer(context: Context) {
         plays = 0
         maxPlays = if (settings.repeatCount >= RingSettings.INFINITE_REPEAT) Int.MAX_VALUE else settings.repeatCount
         playing = true
-        if (prefs.getInt(BACKUP, -1) < 0) prefs.edit().putInt(BACKUP, audio.getStreamVolume(AudioManager.STREAM_ALARM)).apply()
+        if (prefs.getInt(K.BACKUP, -1) < 0) prefs.edit().putInt(K.BACKUP, audio.getStreamVolume(AudioManager.STREAM_ALARM)).apply()
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
         setAlarmVolume(maxOf(1, Math.round(settings.volumePercent / 100f * max)))
         focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attributes).build().also { audio.requestAudioFocus(it) }
@@ -149,7 +164,7 @@ class RingPlayer(context: Context) {
             setOnCompletionListener {
                 plays++
                 // Again until it has played as often as chosen; then the sound goes quiet. The vibration carries on until stop().
-                if (repeat && playing && plays < maxPlays) handler.postDelayed({ startSound(sound) }, GAP_MILLIS) else if (repeat) soundDone() else stop()
+                if (repeat && playing && plays < maxPlays) handler.postDelayed({ startSound(sound) }, K.GAP_MILLIS) else if (repeat) soundDone() else stop()
             }
             prepare()
             start()
@@ -182,8 +197,8 @@ class RingPlayer(context: Context) {
         stopSound()
         focus?.let { audio.abandonAudioFocusRequest(it) }
         focus = null
-        val backup = prefs.getInt(BACKUP, -1)
-        if (backup >= 0) { setAlarmVolume(backup); prefs.edit().remove(BACKUP).apply() }
+        val backup = prefs.getInt(K.BACKUP, -1)
+        if (backup >= 0) { setAlarmVolume(backup); prefs.edit().remove(K.BACKUP).apply() }
     }
 
     /** Stops the sound and the vibration, and puts the alarm volume and the audio focus back. */
@@ -193,8 +208,8 @@ class RingPlayer(context: Context) {
         stopVibration()
         focus?.let { audio.abandonAudioFocusRequest(it) }
         focus = null
-        val backup = prefs.getInt(BACKUP, -1)
-        if (backup >= 0) { setAlarmVolume(backup); prefs.edit().remove(BACKUP).apply() }
+        val backup = prefs.getInt(K.BACKUP, -1)
+        if (backup >= 0) { setAlarmVolume(backup); prefs.edit().remove(K.BACKUP).apply() }
         if (!wasActive) return
     }
 
@@ -202,7 +217,7 @@ class RingPlayer(context: Context) {
         try { audio.setStreamVolume(AudioManager.STREAM_ALARM, index, 0) } catch (e: SecurityException) { /* a Do Not Disturb policy may refuse; the sound then plays at the current level */ }
     }
 
-    private companion object {
+    private object K {
         const val BACKUP = "alarm_volume_backup"
         const val GAP_MILLIS = 1200L
     }

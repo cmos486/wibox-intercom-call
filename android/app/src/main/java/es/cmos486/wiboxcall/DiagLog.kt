@@ -27,6 +27,13 @@ object DiagLog {
     @Synchronized
     fun text(context: Context): String = runCatching { File(context.applicationContext.filesDir, FILE).readText() }.getOrDefault("")
 
+    /** The lines of the last [minutes] minutes (lines start with "MM-dd HH:mm:ss"). */
+    fun recent(context: Context, minutes: Int, now: java.util.Calendar = java.util.Calendar.getInstance()): String {
+        val from = (now.clone() as java.util.Calendar).apply { add(java.util.Calendar.MINUTE, -minutes) }
+        val cut = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(from.time)
+        return text(context).lineSequence().filter { it.length >= 14 && it.substring(0, 14) >= cut }.joinToString("\n")
+    }
+
     @Synchronized
     fun clear(context: Context) { File(context.applicationContext.filesDir, FILE).delete() }
 }
