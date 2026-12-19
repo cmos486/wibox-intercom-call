@@ -1,0 +1,232 @@
+"""Setting up an intercom (which WiBox entities to use), choosing the phones that ring, quick options and pairing."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import callback
+from homeassistant.helpers import selector
+
+from .const import (
+    CONF_CAMERA,
+    CONF_DOOR_SENSOR,
+    CONF_EVENT,
+    CONF_FRIGATE_CAMERA,
+    CONF_FRIGATE_URL,
+    CONF_ICE,
+    CONF_NAME,
+    CONF_NOTIFY,
+    CONF_OPEN_DOOR,
+    CONF_QUICK,
+    CONF_RING_MODE,
+    CONF_RING_TIMEOUT,
+    CONF_SNAPSHOT,
+    DEFAULT_ICE,
+    DEFAULT_RING_MODE,
+    DEFAULT_RING_TIMEOUT,
+    DOMAIN,
+    MAX_QUICK,
+    QUICK_ICONS,
+    RING_MODES,
+)
+from .crypto import pairing_code
+from .quick import normalize_url, open_door_option
+from .ring import async_ring, async_send_doorbells, text
+
+
+def phone_services(hass) -> list[str]:
+    """The Companion app notify services, one per phone."""
+    return sorted(name for name in hass.services.async_services_for_domain("notify") if name.startswith("mobile_app_"))
+
+
+def phone_selector(hass) -> selector.SelectSelector:
+    return selector.SelectSelector(selector.SelectSelectorConfig(options=phone_services(hass), multiple=True, mode=selector.SelectSelectorMode.LIST))
+
+
+def entity(domain: str) -> selector.EntitySelector:
+    return selector.EntitySelector(selector.EntitySelectorConfig(domain=domain))
+
+
+def guess(hass, domain: str, suffix: str) -> str | None:
+    """The WiBox entity of this kind, when there is exactly one (MQTT discovery names them all alike)."""
+    found = [s.entity_id for s in hass.states.async_all(domain) if s.entity_id.endswith(suffix) or suffix in s.entity_id]
+    return found[0] if len(found) == 1 else None
+
+
+class WiboxCallConfigFlow(ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            await self.async_set_unique_id(user_input[CONF_EVENT])
+            self._abort_if_unique_id_configured()
+            data = {k: user_input[k] for k in (CONF_NAME, CONF_EVENT, CONF_CAMERA, CONF_OPEN_DOOR) if user_input.get(k)}
+            if user_input.get(CONF_DOOR_SENSOR):
+                data[CONF_DOOR_SENSOR] = user_input[CONF_DOOR_SENSOR]
+            options = {
+                CONF_NOTIFY: user_input.get(CONF_NOTIFY, []),
+                CONF_RING_MODE: DEFAULT_RING_MODE,
+                CONF_RING_TIMEOUT: DEFAULT_RING_TIMEOUT,
+                CONF_ICE: DEFAULT_ICE,
+                CONF_QUICK: [open_door_option(data[CONF_OPEN_DOOR], text(self.hass, "open"))] if data.get(CONF_OPEN_DOOR) else [],
+            }
+            return self.async_create_entry(title=data[CONF_NAME], data=data, options=options)
+
+        hass = self.hass
+        suggested = {
+            CONF_NAME: "Portero",
+            CONF_EVENT: guess(hass, "event", "_call_event"),
+            CONF_CAMERA: guess(hass, "camera", "wifi_intercom"),
+            CONF_OPEN_DOOR: guess(hass, "button", "_open_door"),
+            CONF_DOOR_SENSOR: guess(hass, "binary_sensor", "_door_unlocked"),
+            CONF_NOTIFY: phone_services(hass),
+        }
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NAME): str,
+                vol.Required(CONF_EVENT): entity("event"),
+                vol.Required(CONF_CAMERA): entity("camera"),
+                vol.Optional(CONF_OPEN_DOOR): entity("button"),
+                vol.Optional(CONF_DOOR_SENSOR): entity("binary_sensor"),
+                vol.Optional(CONF_NOTIFY): phone_selector(hass),
+            }
+        )
+        return self.async_show_form(step_id="user", data_schema=self.add_suggested_values_to_schema(schema, {k: v for k, v in suggested.items() if v}))
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return WiboxCallOptionsFlow()
+
+
+class WiboxCallOptionsFlow(OptionsFlow):
+    def __init__(self) -> None:
+        self._pairing: str | None = None
+        self._phone: str | None = None
+        self._slot: int | None = None  # the quick option being edited; None for a new one
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="init", menu_options=["settings", "quick", "pair", "test_ring"])
+
+    async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        options = self.config_entry.options
+        if user_input is not None:
+            # Keep what this form does not hold (the quick options); a field left empty in it is taken away.
+            optional = (CONF_FRIGATE_URL, CONF_FRIGATE_CAMERA, CONF_SNAPSHOT)
+            data = {k: v for k, v in options.items() if k not in optional}
+            data.update(user_input)
+            data[CONF_RING_TIMEOUT] = int(user_input[CONF_RING_TIMEOUT])
+            if data.get(CONF_FRIGATE_URL):
+                data[CONF_FRIGATE_URL] = normalize_url(data[CONF_FRIGATE_URL])
+            return self.async_create_entry(data={k: v for k, v in data.items() if v not in ("", None)})
+
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_NOTIFY, default=[p for p in options.get(CONF_NOTIFY, []) if p in phone_services(self.hass)]): phone_selector(self.hass),
+                vol.Required(CONF_RING_MODE, default=options.get(CONF_RING_MODE, DEFAULT_RING_MODE)): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=list(RING_MODES), translation_key="ring_mode", mode=selector.SelectSelectorMode.LIST)
+                ),
+                vol.Required(CONF_RING_TIMEOUT, default=options.get(CONF_RING_TIMEOUT, DEFAULT_RING_TIMEOUT)): selector.NumberSelector(
+                    selector.NumberSelectorConfig(min=15, max=300, step=5, unit_of_measurement="s", mode=selector.NumberSelectorMode.BOX)
+                ),
+                vol.Required(CONF_ICE, default=options.get(CONF_ICE, DEFAULT_ICE)): str,
+                vol.Optional(CONF_SNAPSHOT, description={"suggested_value": options.get(CONF_SNAPSHOT)}): entity("image"),
+                vol.Optional(CONF_FRIGATE_URL, description={"suggested_value": options.get(CONF_FRIGATE_URL, "")}): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.URL)),
+                vol.Optional(CONF_FRIGATE_CAMERA, description={"suggested_value": options.get(CONF_FRIGATE_CAMERA, "")}): str,
+            }
+        )
+        return self.async_show_form(step_id="settings", data_schema=schema)
+
+    # --- Quick options: up to three shortcuts for the ringing and call screens ---
+
+    def _quick(self) -> list[dict[str, Any]]:
+        return [dict(o) for o in self.config_entry.options.get(CONF_QUICK, [])]
+
+    def _save_quick(self, options: list[dict[str, Any]]) -> ConfigFlowResult:
+        return self.async_create_entry(data={**self.config_entry.options, CONF_QUICK: sorted(options, key=lambda o: o["id"])})
+
+    async def async_step_quick(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Pick a quick option to change, or add one (up to three)."""
+        options = self._quick()
+        if user_input is not None:
+            self._slot = None if user_input["slot"] == "new" else int(user_input["slot"])
+            return await self.async_step_quick_edit()
+        if not options:
+            self._slot = None
+            return await self.async_step_quick_edit()
+        choices = [selector.SelectOptionDict(value=str(o["id"]), label=o["label"]) for o in options]
+        if len(options) < MAX_QUICK:
+            choices.append(selector.SelectOptionDict(value="new", label="+"))
+        schema = vol.Schema({vol.Required("slot", default=choices[0]["value"]): selector.SelectSelector(selector.SelectSelectorConfig(options=choices, mode=selector.SelectSelectorMode.LIST))})
+        return self.async_show_form(step_id="quick", data_schema=schema)
+
+    async def async_step_quick_edit(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The look of a quick option and the Home Assistant action it runs."""
+        options = self._quick()
+        current = next((o for o in options if o["id"] == self._slot), {})
+        if user_input is not None:
+            if user_input.get("remove") and self._slot is not None:
+                return self._save_quick([o for o in options if o["id"] != self._slot])
+            option_id = self._slot or next(i for i in range(1, MAX_QUICK + 1) if i not in {o["id"] for o in options})
+            option = {"id": option_id, "label": user_input["label"].strip(), "icon": user_input["icon"], "hold": user_input["hold"], "action": user_input["action"]}
+            return self._save_quick([o for o in options if o["id"] != option_id] + [option])
+        fields: dict[Any, Any] = {
+            vol.Required("label", default=current.get("label", "")): str,
+            vol.Required("icon", default=current.get("icon", QUICK_ICONS[0])): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=list(QUICK_ICONS), translation_key="quick_icon", mode=selector.SelectSelectorMode.DROPDOWN)
+            ),
+            vol.Required("hold", default=current.get("hold", True)): bool,
+            vol.Required("action", default=current.get("action", [])): selector.ActionSelector(),
+        }
+        if self._slot is not None:
+            fields[vol.Optional("remove", default=False)] = bool
+        return self.async_show_form(step_id="quick_edit", data_schema=vol.Schema(fields))
+
+    async def async_step_test_ring(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Send a test ring to the chosen phones, the way a real one arrives with the current ring mode."""
+        self.hass.async_create_task(async_ring(self.hass, self.config_entry, "test"))
+        return self.async_create_entry(data=self.config_entry.options)  # nothing in the options changed
+
+    async def async_step_pair(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Pair a phone: make a new key for it and show it as a QR code for the app to scan."""
+        phones = phone_services(self.hass)
+        if not phones:
+            return self.async_abort(reason="no_phones")
+        if user_input is not None:
+            keys = self.hass.data[DOMAIN]["keys"]
+            self._phone = user_input["phone"]
+            phone_id, key = await keys.async_pair(self._phone)
+            self._pairing = pairing_code(phone_id, key)
+            return await self.async_step_pair_show()
+        schema = vol.Schema({vol.Required("phone", default=phones[0]): selector.SelectSelector(selector.SelectSelectorConfig(options=phones, mode=selector.SelectSelectorMode.LIST))})
+        paired = sorted(self.hass.data[DOMAIN]["keys"].paired())
+        return self.async_show_form(step_id="pair", data_schema=schema, description_placeholders={"paired": ", ".join(paired) or "-"})
+
+    async def async_step_pair_show(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        assert self._pairing is not None
+        if user_input is not None:
+            self._pairing = None
+            return await self.async_step_pair_done()
+        schema = vol.Schema(
+            {vol.Optional("qr_code"): selector.QrCodeSelector(selector.QrCodeSelectorConfig(data=self._pairing, scale=6, error_correction_level=selector.QrErrorCorrectionLevel.QUARTILE))}
+        )
+        return self.async_show_form(step_id="pair_show", data_schema=schema, description_placeholders={"code": self._pairing})
+
+    async def async_step_pair_done(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """After the scan: the phone knows no intercom yet; offer to send them."""
+        return self.async_show_menu(step_id="pair_done", menu_options=["open_app", "send_doorbells", "skip"])
+
+    async def async_step_open_app(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if self._phone:
+            await async_send_doorbells(self.hass, [self._phone], direct=True)
+        return self.async_create_entry(data=self.config_entry.options)
+
+    async def async_step_send_doorbells(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if self._phone:
+            await async_send_doorbells(self.hass, [self._phone])
+        return self.async_create_entry(data=self.config_entry.options)
+
+    async def async_step_skip(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_create_entry(data=self.config_entry.options)

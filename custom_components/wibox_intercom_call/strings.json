@@ -1,0 +1,132 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a WiBox intercom",
+        "description": "Choose the entities of your WiBox (from its MQTT discovery) and the phones that ring. The camera must be playable by the WebRTC Camera integration (AlexxIT), which gives the phones live video and talk through Home Assistant.",
+        "data": {
+          "name": "Name",
+          "event_entity": "Call event entity",
+          "camera_entity": "Camera",
+          "open_door_entity": "Open door button",
+          "door_sensor_entity": "Door unlocked sensor (optional)",
+          "notify": "Phones"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This intercom is already added."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WiBox Intercom Call",
+        "menu_options": {
+          "settings": "Phones and settings",
+          "quick": "Quick options",
+          "pair": "Pair a phone",
+          "test_ring": "Send a test ring"
+        }
+      },
+      "settings": {
+        "title": "Phones and settings",
+        "description": "With 'open the app' (or both), the Home Assistant app on the phone needs the Android permission 'Display over other apps'.",
+        "data": {
+          "notify": "Phones",
+          "ring_mode": "How a ring reaches the phones",
+          "ring_timeout": "Missed after (seconds without an answer)",
+          "ice_servers": "ICE servers (STUN, comma separated)",
+          "snapshot_entity": "Snapshot image (optional, used when the camera gives no picture)",
+          "frigate_url": "Frigate address (optional)",
+          "frigate_camera": "Camera name in Frigate"
+        }
+      },
+      "quick": {
+        "title": "Quick options",
+        "description": "Shortcuts on the ringing and call screens (up to three). Pick one to change, or + to add one.",
+        "data": {
+          "slot": "Option"
+        }
+      },
+      "quick_edit": {
+        "title": "Quick option",
+        "data": {
+          "label": "Label",
+          "icon": "Icon",
+          "hold": "Hold to confirm",
+          "action": "Action",
+          "remove": "Remove this option"
+        }
+      },
+      "pair": {
+        "title": "Pair a phone",
+        "description": "Choose the phone to pair. Paired now: {paired}. Pairing again replaces its key.",
+        "data": {
+          "phone": "Phone"
+        }
+      },
+      "pair_show": {
+        "title": "Scan with WiBox Call",
+        "description": "In WiBox Call on the phone, open Settings > Pair this phone and scan this code. Press Submit when done.\n\n`{code}`"
+      },
+      "pair_done": {
+        "title": "Paired",
+        "menu_options": {
+          "open_app": "Open the app on the phone with the intercoms",
+          "send_doorbells": "Send a notification to add the intercoms",
+          "skip": "Done"
+        }
+      }
+    },
+    "abort": {
+      "no_phones": "No phone with the Home Assistant app was found."
+    }
+  },
+  "selector": {
+    "ring_mode": {
+      "options": {
+        "notify": "Notification to tap",
+        "open_app": "Open the app straight away",
+        "both": "Both"
+      }
+    },
+    "quick_icon": {
+      "options": {
+        "door": "Door",
+        "gate": "Gate",
+        "light": "Light",
+        "lock": "Lock",
+        "bell": "Bell",
+        "power": "Power",
+        "garage": "Garage"
+      }
+    }
+  },
+  "services": {
+    "test_ring": {
+      "name": "Test ring",
+      "description": "Rings the chosen phones as a real call would.",
+      "fields": {
+        "intercom": {
+          "name": "Intercom",
+          "description": "Name or id; all intercoms when empty."
+        }
+      }
+    },
+    "send_doorbells": {
+      "name": "Send intercoms to phones",
+      "description": "Sends the intercoms to paired phones so the app knows them.",
+      "fields": {
+        "phone": {
+          "name": "Phone",
+          "description": "Notify service of one phone; all paired phones when empty."
+        },
+        "open_app": {
+          "name": "Open the app",
+          "description": "Open WiBox Call directly instead of sending a notification."
+        }
+      }
+    }
+  }
+}

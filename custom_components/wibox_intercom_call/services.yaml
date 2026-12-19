@@ -1,0 +1,20 @@
+test_ring:
+  fields:
+    intercom:
+      required: false
+      example: Portero
+      selector:
+        text:
+
+send_doorbells:
+  fields:
+    phone:
+      required: false
+      example: mobile_app_my_phone
+      selector:
+        text:
+    open_app:
+      required: false
+      default: false
+      selector:
+        boolean:

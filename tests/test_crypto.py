@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.reocom.crypto import SealError, b64d, open_package, package_phone_id, pairing_code, seal
+from custom_components.wibox_intercom_call.crypto import SealError, b64d, open_package, package_phone_id, pairing_code, seal
 
 # Fixed values, so the Python and Android implementations can be checked against each other.
 KEY = bytes(range(32))
@@ -46,4 +46,4 @@ def test_what_cannot_be_opened(damage: str) -> None:
 def test_pairing_code_shape() -> None:
     code = pairing_code(PHONE, KEY)
     prefix, phone, key = code.split(":")
-    assert (prefix, phone) == ("reocom1", PHONE) and b64d(key) == KEY
+    assert (prefix, phone) == ("wiboxcall1", PHONE) and b64d(key) == KEY

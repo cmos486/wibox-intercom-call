@@ -1,0 +1,132 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Afegeix un porter WiBox",
+        "description": "Tria les entitats del teu WiBox (del seu MQTT discovery) i els m\u00f2bils que sonen. La c\u00e0mera s'ha de poder reproduir amb la integraci\u00f3 WebRTC Camera (AlexxIT), que dona als m\u00f2bils v\u00eddeo i \u00e0udio a trav\u00e9s de Home Assistant.",
+        "data": {
+          "name": "Nom",
+          "event_entity": "Entitat d'esdeveniment de trucada",
+          "camera_entity": "C\u00e0mera",
+          "open_door_entity": "Bot\u00f3 d'obrir porta",
+          "door_sensor_entity": "Sensor de porta oberta (opcional)",
+          "notify": "M\u00f2bils"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Aquest porter ja est\u00e0 afegit."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WiBox Intercom Call",
+        "menu_options": {
+          "settings": "M\u00f2bils i ajustos",
+          "quick": "Opcions r\u00e0pides",
+          "pair": "Aparella un m\u00f2bil",
+          "test_ring": "Envia un timbre de prova"
+        }
+      },
+      "settings": {
+        "title": "M\u00f2bils i ajustos",
+        "description": "Amb 'obrir l'app' (o tots dos), l'app de Home Assistant del m\u00f2bil necessita el perm\u00eds d'Android 'Mostra sobre altres apps'.",
+        "data": {
+          "notify": "M\u00f2bils",
+          "ring_mode": "Com arriba el timbre als m\u00f2bils",
+          "ring_timeout": "Perduda despr\u00e9s de (segons sense resposta)",
+          "ice_servers": "Servidors ICE (STUN, separats per comes)",
+          "snapshot_entity": "Imatge de snapshot (opcional, si la c\u00e0mera no dona imatge)",
+          "frigate_url": "Adre\u00e7a de Frigate (opcional)",
+          "frigate_camera": "Nom de la c\u00e0mera a Frigate"
+        }
+      },
+      "quick": {
+        "title": "Opcions r\u00e0pides",
+        "description": "Dreceres a les pantalles de timbre i trucada (fins a tres). Tria'n una per canviar-la, o + per afegir-ne.",
+        "data": {
+          "slot": "Opci\u00f3"
+        }
+      },
+      "quick_edit": {
+        "title": "Opci\u00f3 r\u00e0pida",
+        "data": {
+          "label": "Text",
+          "icon": "Icona",
+          "hold": "Mant\u00e9n per confirmar",
+          "action": "Acci\u00f3",
+          "remove": "Treu aquesta opci\u00f3"
+        }
+      },
+      "pair": {
+        "title": "Aparella un m\u00f2bil",
+        "description": "Tria el m\u00f2bil a aparellar. Aparellats: {paired}. Aparellar de nou canvia la seva clau.",
+        "data": {
+          "phone": "M\u00f2bil"
+        }
+      },
+      "pair_show": {
+        "title": "Escaneja amb WiBox Call",
+        "description": "A WiBox Call, obre Ajustos > Aparella aquest m\u00f2bil i escaneja aquest codi. Prem Envia en acabar.\n\n`{code}`"
+      },
+      "pair_done": {
+        "title": "Aparellat",
+        "menu_options": {
+          "open_app": "Obre l'app al m\u00f2bil amb els porters",
+          "send_doorbells": "Envia una notificaci\u00f3 per afegir els porters",
+          "skip": "Fet"
+        }
+      }
+    },
+    "abort": {
+      "no_phones": "No s'ha trobat cap m\u00f2bil amb l'app de Home Assistant."
+    }
+  },
+  "selector": {
+    "ring_mode": {
+      "options": {
+        "notify": "Notificaci\u00f3 per tocar",
+        "open_app": "Obre l'app directament",
+        "both": "Tots dos"
+      }
+    },
+    "quick_icon": {
+      "options": {
+        "door": "Porta",
+        "gate": "Tanca",
+        "light": "Llum",
+        "lock": "Pany",
+        "bell": "Timbre",
+        "power": "Engegada",
+        "garage": "Garatge"
+      }
+    }
+  },
+  "services": {
+    "test_ring": {
+      "name": "Timbre de prova",
+      "description": "Fa sonar els m\u00f2bils triats com una trucada real.",
+      "fields": {
+        "intercom": {
+          "name": "Porter",
+          "description": "Nom o id; tots si \u00e9s buit."
+        }
+      }
+    },
+    "send_doorbells": {
+      "name": "Envia porters als m\u00f2bils",
+      "description": "Envia els porters als m\u00f2bils aparellats.",
+      "fields": {
+        "phone": {
+          "name": "M\u00f2bil",
+          "description": "Servei notify d'un m\u00f2bil; tots els aparellats si \u00e9s buit."
+        },
+        "open_app": {
+          "name": "Obre l'app",
+          "description": "Obre WiBox Call directament en lloc d'enviar una notificaci\u00f3."
+        }
+      }
+    }
+  }
+}

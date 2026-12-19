@@ -1,0 +1,132 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "A\u00f1adir un portero WiBox",
+        "description": "Elige las entidades de tu WiBox (de su MQTT discovery) y los m\u00f3viles que suenan. La c\u00e1mara debe poder reproducirse con la integraci\u00f3n WebRTC Camera (AlexxIT), que da a los m\u00f3viles v\u00eddeo y audio a trav\u00e9s de Home Assistant.",
+        "data": {
+          "name": "Nombre",
+          "event_entity": "Entidad de evento de llamada",
+          "camera_entity": "C\u00e1mara",
+          "open_door_entity": "Bot\u00f3n de abrir puerta",
+          "door_sensor_entity": "Sensor de puerta abierta (opcional)",
+          "notify": "M\u00f3viles"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Este portero ya est\u00e1 a\u00f1adido."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WiBox Intercom Call",
+        "menu_options": {
+          "settings": "M\u00f3viles y ajustes",
+          "quick": "Opciones r\u00e1pidas",
+          "pair": "Emparejar un m\u00f3vil",
+          "test_ring": "Enviar un timbre de prueba"
+        }
+      },
+      "settings": {
+        "title": "M\u00f3viles y ajustes",
+        "description": "Con 'abrir la app' (o ambos), la app de Home Assistant del m\u00f3vil necesita el permiso de Android 'Mostrar sobre otras apps'.",
+        "data": {
+          "notify": "M\u00f3viles",
+          "ring_mode": "C\u00f3mo llega el timbre a los m\u00f3viles",
+          "ring_timeout": "Perdida tras (segundos sin respuesta)",
+          "ice_servers": "Servidores ICE (STUN, separados por comas)",
+          "snapshot_entity": "Imagen de snapshot (opcional, si la c\u00e1mara no da imagen)",
+          "frigate_url": "Direcci\u00f3n de Frigate (opcional)",
+          "frigate_camera": "Nombre de la c\u00e1mara en Frigate"
+        }
+      },
+      "quick": {
+        "title": "Opciones r\u00e1pidas",
+        "description": "Atajos en las pantallas de timbre y llamada (hasta tres). Elige una para cambiarla, o + para a\u00f1adir.",
+        "data": {
+          "slot": "Opci\u00f3n"
+        }
+      },
+      "quick_edit": {
+        "title": "Opci\u00f3n r\u00e1pida",
+        "data": {
+          "label": "Texto",
+          "icon": "Icono",
+          "hold": "Mantener para confirmar",
+          "action": "Acci\u00f3n",
+          "remove": "Quitar esta opci\u00f3n"
+        }
+      },
+      "pair": {
+        "title": "Emparejar un m\u00f3vil",
+        "description": "Elige el m\u00f3vil a emparejar. Emparejados: {paired}. Emparejar de nuevo cambia su clave.",
+        "data": {
+          "phone": "M\u00f3vil"
+        }
+      },
+      "pair_show": {
+        "title": "Escanea con WiBox Call",
+        "description": "En WiBox Call, abre Ajustes > Emparejar este m\u00f3vil y escanea este c\u00f3digo. Pulsa Enviar al terminar.\n\n`{code}`"
+      },
+      "pair_done": {
+        "title": "Emparejado",
+        "menu_options": {
+          "open_app": "Abrir la app en el m\u00f3vil con los porteros",
+          "send_doorbells": "Enviar una notificaci\u00f3n para a\u00f1adir los porteros",
+          "skip": "Hecho"
+        }
+      }
+    },
+    "abort": {
+      "no_phones": "No se ha encontrado ning\u00fan m\u00f3vil con la app de Home Assistant."
+    }
+  },
+  "selector": {
+    "ring_mode": {
+      "options": {
+        "notify": "Notificaci\u00f3n para tocar",
+        "open_app": "Abrir la app directamente",
+        "both": "Ambos"
+      }
+    },
+    "quick_icon": {
+      "options": {
+        "door": "Puerta",
+        "gate": "Cancela",
+        "light": "Luz",
+        "lock": "Cerradura",
+        "bell": "Timbre",
+        "power": "Encendido",
+        "garage": "Garaje"
+      }
+    }
+  },
+  "services": {
+    "test_ring": {
+      "name": "Timbre de prueba",
+      "description": "Hace sonar los m\u00f3viles elegidos como una llamada real.",
+      "fields": {
+        "intercom": {
+          "name": "Portero",
+          "description": "Nombre o id; todos si est\u00e1 vac\u00edo."
+        }
+      }
+    },
+    "send_doorbells": {
+      "name": "Enviar porteros a los m\u00f3viles",
+      "description": "Env\u00eda los porteros a los m\u00f3viles emparejados.",
+      "fields": {
+        "phone": {
+          "name": "M\u00f3vil",
+          "description": "Servicio notify de un m\u00f3vil; todos los emparejados si est\u00e1 vac\u00edo."
+        },
+        "open_app": {
+          "name": "Abrir la app",
+          "description": "Abre WiBox Call directamente en vez de enviar una notificaci\u00f3n."
+        }
+      }
+    }
+  }
+}

@@ -1,74 +1,119 @@
-# Reocom
+# WiBox Intercom Call
 
-Answer your Reolink video doorbell from your Android phone, seconds after it rings.
+When someone rings the street door, your Android phone shows a real call screen: it wakes the screen, shows over the
+lock screen, rings on the alarm stream with vibration, and you slide to answer. You get live video, push-to-talk and an
+"Open door" button, at home and away, without a VPN.
 
-*Reocom* is short for **Reo**link Inter**com**: your phone becomes the intercom for your Reolink doorbell.
+It is made of two parts:
 
-![The ring screen, the quick options, the call screen and the ring history](docs/screenshots/overview.png)
+- **A Home Assistant integration** (`custom_components/wibox_intercom_call`) that listens to the call events of a
+  Fermax WiBox running the [cmos486/wibox-media](https://github.com/cmos486/wibox-media) firmware, wakes the phones
+  through the Home Assistant Companion app, and hands each phone a short-lived signed address for the video call.
+- **An Android app** (`android/`, package `es.cmos486.wiboxcall`, "WiBox Call") with the call screen. Video and audio
+  are WebRTC (libwebrtc), negotiated with go2rtc through the WebSocket proxy of the
+  [WebRTC Camera](https://github.com/AlexxIT/WebRTC) integration, the same way the
+  [wibox-intercom-video-card](https://github.com/cmos486/wibox-intercom-video-card) does it in the browser.
 
-Reocom is two parts in one repository:
+It is a fork of [Reocom](https://github.com/DrieWielRr/Reocom) (Reolink doorbells), with everything Reolink-specific
+replaced. See [NOTICE](NOTICE).
 
-- **An Android app** that rings like a phone call and opens straight onto the doorbell: live video,
-  two-way talk, and shortcuts for opening the gate, switching a light or playing a recorded reply.
-- **A Home Assistant integration** (installed with HACS) that hears the doorbell, rings your phones
-  and runs whatever you attach to the shortcuts.
+## How it works
 
-And in Home Assistant, where you set it all up:
+```
+WiBox --MQTT--> event.*_call_event = ringing
+                  |
+Home Assistant (this integration)
+  - starts a ring (id = the WiBox call_id), takes a snapshot
+  - seals a package per paired phone (AES-256-GCM): name, ring id, quick options,
+    signed path /api/webrtc/ws?entity=camera.xxx&authSig=... (valid 5 min), ICE servers
+  - notify.mobile_app_xxx: "command_activity" (opens the app) and/or a notification
+                  |
+Phone: Companion app starts WiBox Call -> ring screen over the lock screen, snapshot, live video
+  - signalling: wss://<ha>/api/webrtc/ws?...  (AlexxIT/WebRTC proxies it to go2rtc /api/ws)
+  - media: directly to go2rtc :8555 (public candidate via STUN)
+  - answer -> reconnects with the door's audio and the microphone (push-to-talk)
+  - "Open door" / answered / poll / new signed URL / snapshot -> encrypted webhook to Home Assistant
+```
 
-![The chime device, the Configure menu and a quick option in Home Assistant](docs/screenshots/ha-overview.png)
-
-## Why
-
-A visitor does not wait. Opening a general camera app, finding the doorbell and connecting takes long
-enough that they have often left. Reocom does one thing: from the ring to talking, fast.
-
-## What you get
-
-- **A ring screen** with sound and vibration, slide to answer, and a guarded deny button. The sound
-  plays on the alarm stream, so it can ring on silent if you want it to, and it can break through
-  Do Not Disturb.
-- **Live video and two-way talk.** Hold to talk, or slide up to lock the microphone on.
-- **Quick options:** up to three shortcuts on the ring and call screens, set up in Home Assistant:
-  any action you like (open the gate, turn on the light) or one of the doorbell's recorded replies.
-- **Several phones.** When one phone answers, or a door sensor turns on, the others stop ringing.
-- **A history of the last ten rings** with a picture and what happened, and a link to the recording in
-  [Frigate](https://frigate.video) if you use it.
-- **Control of the doorbell and its chime** in Home Assistant: volumes, the chime's volume, light,
-  tones per event, a "silence for" timer, and playing a recorded reply.
-- **Private by design.** What the integration sends to a phone, and what the phone sends back, is
-  encrypted with a key only the two of them hold.
-- **Works without Home Assistant too:** add a camera by hand (address, user, password) and you get the live
-  video and two-way talk straight from the app. The ring screen, notifications and quick options need
-  Home Assistant.
-- English and Dutch.
+A ring counts as **answered** when a phone answers, the handset is picked up (`established`,
+`physical_handset_answered`), the door is opened (`door_opened`, or the door sensor turning on), or a quick option is
+used. It is **missed** on `timeout`, `ring_ignored`, `hang_up_*` or the SIP end events without an answer, or after the
+ring timeout (60 s by default). When one phone answers the others stop ringing.
 
 ## Requirements
 
-- Home Assistant with the Companion app on the phone, for rings, notifications and quick options. Without it you
-  can still add a camera by hand in the app and use video and talk. Reocom is Android only; there is no iPhone app.
-- A Reolink video doorbell, and a user on it for Reocom. An administrator user lets the integration
-  play recorded replies and change volumes; a normal user is enough for everything the phone does.
-- The phone can reach the doorbell and Home Assistant: at home, or through a VPN.
+- Home Assistant 2026.x with the Companion app on each Android phone (`notify.mobile_app_*`).
+- The WiBox entities from the wibox-media firmware (MQTT discovery): the call event entity, the camera, the open door
+  button and, optionally, the door unlocked sensor.
+- [WebRTC Camera](https://github.com/AlexxIT/WebRTC) (AlexxIT) v3.7 or newer, with go2rtc able to play the WiBox camera
+  entity, and go2rtc's WebRTC port (8555 TCP/UDP) reachable from the internet for calls away from home. This is the same
+  setup the wibox-intercom-video-card needs; if the card works remotely, this works remotely.
+- Home Assistant reachable from outside over HTTPS (reverse proxy or similar), with that address set as its external
+  URL (Settings > System > Network). The phones are given the external URL, so it must also work from home.
 
-## Install in short
+## Install
 
-1. **Integration:** in HACS add this repository as a custom repository (category *Integration*),
-   install **Reocom**, restart Home Assistant, then add the **Reocom** integration under *Settings,
-   Devices & services* and follow the two steps. The button below does the first part for you:
+### Integration (HACS custom repository)
 
-   [![Open your Home Assistant instance and show the repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DrieWielRr&repository=Reocom&category=integration)
-2. **App:** download the APK from the [latest release](../../releases/latest) and install it. The app
-   can check for newer releases by itself.
-3. **Pair:** in the integration's *Configure*, choose *Pair a phone*, then scan the code in the app.
+1. HACS > Integrations > menu > Custom repositories: add `https://github.com/cmos486/wibox-intercom-call`, category
+   Integration. (The repository is private: HACS needs a GitHub token with access to it, or copy
+   `custom_components/wibox_intercom_call` into your `config/custom_components/` by hand.)
+2. Install "WiBox Intercom Call" and restart Home Assistant.
+3. Settings > Devices & services > Add integration > WiBox Intercom Call. Pick the call event entity, the camera, the
+   open door button, the door sensor (optional) and the phones. An "Open door" quick option (hold to confirm) is added.
 
-The [guide](docs/GUIDE.md) goes through every step and every setting, and has a troubleshooting
-section. How it is built, and why, is in the [design notes](docs/DESIGN.md).
+The integration creates a system user "WiBox Intercom Call" (group read-only, never shown in the login screen) whose
+only use is signing the signalling addresses. It is removed with the last intercom.
 
-## Status
+### App
 
-Version 1.0. Reocom is not on the Play Store; releases are published here.
+1. Install the APK from the [releases](https://github.com/cmos486/wibox-intercom-call/releases) (pre-release).
+2. In Home Assistant: the integration > Configure > Pair a phone, choose the phone, and scan the QR code from the app
+   (Settings > Pair this phone). Then choose "Open the app on the phone with the intercoms".
+3. Configure > Send a test ring.
+
+### Android permissions
+
+| Permission | Where | Why |
+|---|---|---|
+| Display over other apps | **Home Assistant app** (Settings > Apps > Home Assistant > Display over other apps) | Lets the Companion app open the call screen by itself (`command_activity`). Without it only the notification arrives. The app shows whether it is granted in Settings. |
+| Notifications | WiBox Call and Home Assistant | Ring notification, missed call notification. |
+| Microphone | WiBox Call | Push-to-talk. Without it the call is listen-only. |
+| Alarms in Do Not Disturb | System > Do Not Disturb > Alarms | The ring plays on the alarm stream; with "Ring during Do Not Disturb" on in the app it also rings in DND if alarms are allowed. |
+| Battery: unrestricted | Home Assistant app | So its push channel is not delayed. |
+
+## Settings (Configure in Home Assistant)
+
+- **Phones and settings**: phones to ring; how a ring arrives (notification, open the app, both: default both); missed
+  after N seconds; ICE servers (default `stun:stun.cloudflare.com:3478`); an optional image entity used for the
+  snapshot when the camera gives none; optional Frigate address and camera for the recording link in the history.
+- **Quick options**: up to three buttons on the ring and call screens, each running any Home Assistant action, optionally
+  hold to confirm. The phone only knows their label and icon.
+- **Pair a phone**, **Send a test ring**.
+
+Services: `wibox_intercom_call.test_ring`, `wibox_intercom_call.send_doorbells`. Events:
+`wibox_intercom_call_ring`, `wibox_intercom_call_answered` (`by`: phone, `intercom`, `door`),
+`wibox_intercom_call_missed` (`reason`), `wibox_intercom_call_button`.
+
+## Security
+
+- Each phone has its own 256-bit key (QR pairing, kept in the Android Keystore). Everything Home Assistant sends to a
+  phone is sealed with it (AES-256-GCM); everything the phone sends back is sealed too, carries a timestamp and a
+  random id, and is refused when old or seen before.
+- The app webhook accepts requests from outside the home network; without a phone key nothing is accepted.
+- The signalling address is signed by Home Assistant for one path and query (`/api/webrtc/ws?entity=<camera>`), for
+  5 minutes, on behalf of a read-only system user. It cannot be used for anything else.
+
+## Development
+
+```
+python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest -q
+cd android && ./gradlew testDebugUnitTest assembleDebug        # JDK 17, Android SDK 35
+python3 scripts/signalling_check.py --help                   # WebRTC signalling against a local go2rtc
+```
+
+Design notes: [docs/DESIGN.md](docs/DESIGN.md). Decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## License
 
-[Apache-2.0](LICENSE). See [NOTICE](NOTICE) for the work it builds on. Reolink is a trademark of its
-owner; Reocom is not affiliated with or endorsed by Reolink.
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

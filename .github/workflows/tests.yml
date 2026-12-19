@@ -20,7 +20,7 @@ jobs:
       - run: pytest -q
 
   app:
-    name: App unit tests
+    name: App unit tests and debug build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -28,5 +28,5 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - run: ./gradlew testDebugUnitTest
+      - run: ./gradlew testDebugUnitTest assembleDebug
         working-directory: android

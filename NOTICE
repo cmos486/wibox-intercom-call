@@ -1,14 +1,24 @@
-Reocom
+WiBox Intercom Call
+Copyright 2026 cmos486
 
-Reocom reuses code from:
+This project is a fork of Reocom (Apache-2.0), Copyright DrieWielRr
+  https://github.com/DrieWielRr/Reocom
+It keeps Reocom's Home Assistant integration structure (pairing by QR code, AES-256-GCM sealed packages,
+encrypted app channel with anti-replay, quick options, answered/missed handling, ring history) and its Android
+app (call screen over the lock screen, ring on the alarm stream, slide to answer, protected deny, push-to-talk
+with slide-to-lock, history, missed call notification, updater). Everything specific to Reolink (the Baichuan
+protocol, the doorbell's webhook, chime and volume entities) was removed.
+
+Reocom itself reuses code from:
 
 - Reolink Doorbell Intercom for Kiosk Satellite, Copyright 2026 patrick11994 (Apache-2.0)
   https://github.com/patrick11994/ks-reolink-doorbell-intercom
+  WiBox Call keeps from it the CallMode logic (android/.../CallMode.kt, ported to Kotlin).
 
-That project in turn credits reolink_aio (MIT) for knowledge of the Reolink Baichuan protocol and
-Scrypted for talking over the ONVIF audio backchannel.
+The app's ten chimes and ringtones (android/app/src/main/res/raw/) come from Reocom, where they are described as
+royalty-free sounds supplied by its owner that need no attribution.
 
-The app's ten chimes and ringtones (`android/app/src/main/res/raw/`) are royalty-free sounds supplied by the
-project owner; they need no attribution.
+Third-party libraries used by the app: stream-webrtc-android (io.getstream, Apache-2.0, a build of libwebrtc,
+BSD-3-Clause), OkHttp (Apache-2.0), ZXing Android Embedded (Apache-2.0).
 
-Reolink is a trademark of its owner. Reocom is not affiliated with or endorsed by Reolink.
+Fermax and WiBox are trademarks of their owners. This project is not affiliated with or endorsed by Fermax.
