@@ -8,6 +8,7 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
+import voluptuous as vol
 from aiohttp import web
 from aiohttp.web_exceptions import HTTPForbidden
 from homeassistant.auth.permissions.const import POLICY_READ
@@ -137,6 +138,64 @@ async def test_suggestions_come_from_the_events_device_whatever_the_names(hass: 
     assert schema["camera_entity"]["suggested_value"] == "camera.porch"
     assert schema["open_door_entity"]["suggested_value"] == "button.porch_open_door"
     assert schema["door_sensor_entity"]["suggested_value"] == "binary_sensor.porch_door_unlocked"
+
+
+async def _wibox_device_without_camera(hass: HomeAssistant, name: str = "Portal", url: str | None = "http://192.0.2.10"):
+    entry = MockConfigEntry(domain="mqtt")
+    entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("mqtt", "wibox_x")}, name=name, configuration_url=url)
+    er.async_get(hass).async_get_or_create("event", "mqtt", "e", suggested_object_id="wibox_call_event", device_id=device.id)
+    hass.states.async_set("event.wibox_call_event", "unknown")
+
+
+async def _suggested_camera(hass: HomeAssistant, sources: dict[str, str | None]) -> str | None:
+    for camera in sources:
+        hass.states.async_set(camera, "idle", {"friendly_name": camera.split(".")[1].replace("_", " ").title()})
+
+    async def source(_hass, entity_id):
+        if sources[entity_id] == "error":
+            raise RuntimeError("no source")
+        return sources[entity_id]
+
+    with patch("homeassistant.components.camera.async_get_stream_source", side_effect=source):
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    schema = {str(k): k.description for k in result["data_schema"].schema}
+    return (schema["camera_entity"] or {}).get("suggested_value")
+
+
+async def test_a_generic_camera_on_the_wiboxs_host_is_suggested(hass: HomeAssistant) -> None:
+    await _wibox_device_without_camera(hass)
+    found = await _suggested_camera(hass, {
+        "camera.front": "rtsp://user:secret@192.0.2.10:8554/live",
+        "camera.garden": "rtsp://192.0.2.99:554/stream",
+        "camera.broken": "error",
+    })
+    assert found == "camera.front"
+
+
+async def test_two_cameras_on_the_wiboxs_host_suggest_none(hass: HomeAssistant) -> None:
+    await _wibox_device_without_camera(hass)
+    assert await _suggested_camera(hass, {"camera.a": "rtsp://192.0.2.10:8554/live", "camera.b": "rtsp://192.0.2.10:8554/live"}) is None
+
+
+async def test_without_a_readable_source_the_camera_named_like_the_device_is_suggested(hass: HomeAssistant) -> None:
+    await _wibox_device_without_camera(hass, name="Portal", url=None)
+    assert await _suggested_camera(hass, {"camera.portal_rtsp": None, "camera.garden": None}) == "camera.portal_rtsp"
+
+
+async def test_several_cameras_named_like_the_device_suggest_none(hass: HomeAssistant) -> None:
+    await _wibox_device_without_camera(hass, name="Portal")
+    assert await _suggested_camera(hass, {"camera.portal": None, "camera.portal_hd": "error", "camera.garden": None}) is None
+
+
+async def test_no_phone_is_ticked_by_default(hass: HomeAssistant) -> None:
+    wibox_states(hass)
+    for phone in ("mobile_app_my_phone", "mobile_app_watch", "mobile_app_macbook", "mobile_app_wall_tablet"):
+        async_mock_service(hass, "notify", phone)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    notify = next(k for k in result["data_schema"].schema if str(k) == "notify")
+    assert not (notify.description or {}).get("suggested_value")
+    assert notify.default is vol.UNDEFINED
 
 
 async def test_nothing_is_suggested_without_a_wibox(hass: HomeAssistant) -> None:

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
-from homeassistant.helpers import entity_registry as er, selector
+from homeassistant.helpers import device_registry as dr, entity_registry as er, selector
+from homeassistant.util import slugify
 
 from .const import (
     CONF_CAMERA,
@@ -66,6 +68,44 @@ def guess(hass, domain: str, suffix: str, device_id: str | None = None) -> str |
     return found[0] if len(found) == 1 else None
 
 
+async def guess_camera(hass, device_id: str | None) -> str | None:
+    """The intercom's camera, as a suggestion. On the event's own device if it has one; else (the usual case: a Generic
+    Camera, another device, playing the WiBox's RTSP) the only camera whose stream source points at the WiBox's host
+    (its MQTT device's configuration_url); else, when no source could be matched, the only camera whose id or name
+    contains the device's name. Several candidates at any step: no suggestion."""
+    if not device_id:
+        return None
+    on_device = sorted(e.entity_id for e in er.async_get(hass).entities.values() if e.device_id == device_id and e.domain == "camera")
+    if on_device:
+        return on_device[0] if len(on_device) == 1 else None
+    device = dr.async_get(hass).async_get(device_id)
+    if device is None:
+        return None
+    cameras = [s.entity_id for s in hass.states.async_all("camera")]
+    host = urlsplit(device.configuration_url or "").hostname
+    if host:
+        from homeassistant.components.camera import async_get_stream_source
+
+        matches = []
+        for camera in cameras:
+            try:
+                source = await async_get_stream_source(hass, camera)
+            except Exception:  # noqa: BLE001 - a camera that cannot say is simply not matched
+                source = None
+            if source and urlsplit(str(source)).hostname == host:
+                matches.append(camera)
+        if matches:
+            return matches[0] if len(matches) == 1 else None
+    name = slugify(device.name_by_user or device.name or "")
+    if not name:
+        return None
+    named = [
+        c for c in cameras
+        if name in c.split(".", 1)[1] or name in slugify(str((hass.states.get(c).attributes.get("friendly_name")) or ""))
+    ]
+    return named[0] if len(named) == 1 else None
+
+
 def device_of(hass, entity_id: str | None) -> str | None:
     entry = er.async_get(hass).async_get(entity_id) if entity_id else None
     return entry.device_id if entry else None
@@ -97,10 +137,9 @@ class WiboxCallConfigFlow(ConfigFlow, domain=DOMAIN):
         suggested = {
             CONF_NAME: text(hass, "default_name"),
             CONF_EVENT: event,
-            CONF_CAMERA: guess(hass, "camera", "", device),
+            CONF_CAMERA: await guess_camera(hass, device),
             CONF_OPEN_DOOR: guess(hass, "button", "_open_door", device),
             CONF_DOOR_SENSOR: guess(hass, "binary_sensor", "_door_unlocked", device),
-            CONF_NOTIFY: phone_services(hass),
         }
         schema = vol.Schema(
             {

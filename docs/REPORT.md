@@ -133,3 +133,16 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
     - option on: video-only socket while ringing, closed on answer and replaced by an audio+video one.
 - **Not tested**: whether the indoor monitor can answer with a real WiBox in either mode. The poll interval (2 s)
   is how long the phone may still ring after the monitor answered.
+
+## v0.1.2: config flow fixes (found on a real Home Assistant)
+
+- No phone is ticked by default any more (v0.1.1 ticked every `notify.mobile_app_*`, watches, Macs and wall tablets
+  included).
+- The camera is suggested when it is a Generic Camera (another device) on the WiBox's RTSP: matched by the host of
+  its stream source against the WiBox device's `configuration_url`, else by the device's name; several candidates, no
+  suggestion.
+- **Tested**: 44 integration tests. New: Generic Camera matched by host (with a camera on another host and one whose
+  source raises), two cameras on the host suggest none, name fallback without readable sources, several named alike
+  suggest none, no phone ticked with four mobile_app services. The 3 behaviour tests fail on v0.1.1 and pass now.
+  Stream sources are mocked (`async_get_stream_source`), not read from a real Generic Camera.
+- **Not tested**: on your Home Assistant. The app is unchanged apart from its version number.

@@ -76,9 +76,11 @@ ring timeout (60 s by default). When one phone answers the others stop ringing.
    Integration. (Or copy `custom_components/wibox_intercom_call` into your `config/custom_components/` by hand.)
 2. Install "WiBox Intercom Call" and restart Home Assistant.
 3. Settings > Devices & services > Add integration > WiBox Intercom Call. Pick the call event entity, the camera, the
-   open door button, the door sensor (optional) and the phones. Nothing is hard-coded: when a wibox-media device is
-   found, its entities (those on the same device as the `*_call_event` entity) are only pre-filled as suggestions, and
-   any entity of the right kind can be chosen. An "Open door" quick option (hold to confirm) is added.
+   open door button, the door sensor (optional) and the phones to ring (none is ticked by default: pick your
+   phones, not watches, computers or wall tablets). Nothing is hard-coded: when a wibox-media device is found, its
+   entities are only pre-filled as suggestions, and any entity of the right kind can be chosen. The camera suggested is
+   the one on the WiBox's device, else (usually a Generic Camera playing `rtsp://<wibox-ip>:8554/live`) the one whose
+   stream source points at the WiBox's address, else the only camera named like the WiBox device. An "Open door" quick option (hold to confirm) is added.
 
 The integration creates a system user "WiBox Intercom Call" (group read-only, never shown in the login screen) whose
 only use is signing the signalling addresses. It is removed with the last intercom.

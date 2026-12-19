@@ -155,8 +155,12 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
 ## Entity ids are never assumed
 
 - **Decision**: every entity is picked in the config flow. Suggestions only: the `*_call_event` event entity if there
-  is exactly one, then the camera, `*_open_door` button and `*_door_unlocked` sensor **on the same device** (entity
-  registry), else by those firmware suffixes when unique, else nothing. The app never knows entity ids: it gets the
+  is exactly one, then the `*_open_door` button and `*_door_unlocked` sensor **on the same device** (entity
+  registry), else by those firmware suffixes when unique, else nothing. The camera (v0.1.2): on the same device; else
+  the camera whose `stream_source` has the host of the WiBox device's `configuration_url` (wibox-media publishes
+  `http://<ip>`), the usual Generic Camera on `rtsp://<ip>:8554/live`; else, if no source matched, the only camera
+  whose id or name contains the device's name. Two or more candidates at a step: no suggestion. Phones: **none ticked
+  by default** (v0.1.0 ticked every `notify.mobile_app_*`, watches and computers included). The app never knows entity ids: it gets the
   signed path from Home Assistant.
 - **Alternatives**: matching the author's entity names (what v0.1.0 drafts did through a `wifi_intercom` camera match).
 - **Why**: renamed entities, several cameras and several WiBoxes must all work.
