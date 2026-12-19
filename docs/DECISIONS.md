@@ -208,3 +208,16 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   detailed glyphs (chip, screen, door) blur together and the simplified ones stay distinct.
 - **Alternatives**: one icon for every size (v0.1.3: the glyphs were indistinguishable at 48 px); simplifying the
   only icon (loses the module's details at large sizes).
+
+## The ring mode is chosen per phone, while pairing (v0.1.5)
+
+- **Decision**: pairing ends with a step "How to alert this phone when someone rings" (open the app (recommended),
+  notification, both (default)), stored per phone in `phone_ring_modes`; the phone is also added to the phones that
+  ring. The intercom's ring mode in *Phones and settings* stays as the default for phones without their own choice
+  (v0.1.4 installs keep working unchanged). Every pairing step says where it happens (in Home Assistant / on the
+  phone), and the old post-pairing menu is reworded as a one-time "send the intercom to the phone", which it always was.
+- **Alternatives**: only rewording the global setting (the title "this phone" would be false); dropping the global
+  setting (would change existing installs).
+- **Why**: users read the post-pairing menu ("open the app" / "send a notification") as the ring mode choice. Asking
+  it there, for that phone, matches what they expect, and a watch or a tablet can be set to notification while the
+  phone opens the app.

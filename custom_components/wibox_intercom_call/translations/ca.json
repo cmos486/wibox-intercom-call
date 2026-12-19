@@ -31,10 +31,10 @@
       },
       "settings": {
         "title": "M\u00f2bils i ajustos",
-        "description": "Amb 'obrir l'app' (o tots dos), l'app de Home Assistant del m\u00f2bil necessita el perm\u00eds d'Android 'Mostra sobre altres apps'.",
+        "description": "A Home Assistant. Cada m\u00f2bil pot tenir la seva manera d'av\u00eds, triada en aparellar-lo (Aparella un m\u00f2bil); aquest ajust \u00e9s per als m\u00f2bils que no en tenen.",
         "data": {
           "notify": "M\u00f2bils",
-          "ring_mode": "Com arriba el timbre als m\u00f2bils",
+          "ring_mode": "Com avisar els m\u00f2bils sense manera d'av\u00eds pr\u00f2pia",
           "ring_timeout": "Perduda despr\u00e9s de (segons sense resposta)",
           "ice_servers": "Servidors ICE (STUN, separats per comes)",
           "snapshot_entity": "Imatge de snapshot (opcional, si la c\u00e0mera no dona imatge)",
@@ -43,7 +43,8 @@
           "live_ring": "V\u00eddeo en directe mentre sona"
         },
         "data_description": {
-          "live_ring": "Apagat: el m\u00f2bil que sona mostra nom\u00e9s la foto i la videotrucada comen\u00e7a en respondre. Enc\u00e8s: v\u00eddeo en directe mentre sona. Av\u00eds: amb el firmware wibox-media un visor de v\u00eddeo pot ocupar la l\u00ednia del bus del porter i impedir respondre des del monitor f\u00edsic de casa."
+          "live_ring": "Apagat: el m\u00f2bil que sona mostra nom\u00e9s la foto i la videotrucada comen\u00e7a en respondre. Enc\u00e8s: v\u00eddeo en directe mentre sona. Av\u00eds: amb el firmware wibox-media un visor de v\u00eddeo pot ocupar la l\u00ednia del bus del porter i impedir respondre des del monitor f\u00edsic de casa.",
+          "ring_mode": "Per a 'Obrir l'app' i 'Tots dos', a cada m\u00f2bil: Configuraci\u00f3 d'Android > Aplicacions > Home Assistant > Mostra sobre altres apps ha d'estar perm\u00e8s."
         }
       },
       "quick": {
@@ -65,21 +66,29 @@
       },
       "pair": {
         "title": "Aparella un m\u00f2bil",
-        "description": "Tria el m\u00f2bil a aparellar. Aparellats: {paired}. Aparellar de nou canvia la seva clau.",
+        "description": "Pas 1 de 3, a Home Assistant: tria el m\u00f2bil que vols aparellar. Necessita l'app de Home Assistant i WiBox Call instal\u00b7lades. Aparellats ara: {paired}. Aparellar-lo de nou en canvia la clau.",
         "data": {
           "phone": "M\u00f2bil"
         }
       },
       "pair_show": {
-        "title": "Escaneja amb WiBox Call",
-        "description": "A WiBox Call, obre Ajustos > Aparella aquest m\u00f2bil i escaneja aquest codi. Prem Envia en acabar.\n\n`{code}`"
+        "title": "Escaneja aquest codi amb el m\u00f2bil",
+        "description": "Pas 2 de 3, al m\u00f2bil: obre WiBox Call, toca Ajustos > Aparella aquest m\u00f2bil i escaneja aquest codi. Despr\u00e9s torna aqu\u00ed, a Home Assistant, i prem Envia.\n\nCodi, si el necessites: `{code}`"
       },
       "pair_done": {
-        "title": "Aparellat",
+        "title": "Aparellat: envia el porter al m\u00f2bil",
         "menu_options": {
-          "open_app": "Obre l'app al m\u00f2bil amb els porters",
-          "send_doorbells": "Envia una notificaci\u00f3 per afegir els porters",
-          "skip": "Fet"
+          "open_app": "Obre WiBox Call al m\u00f2bil ara, amb el porter afegit",
+          "send_doorbells": "Envia una notificaci\u00f3 al m\u00f2bil; toca-la all\u00e0 per afegir el porter",
+          "skip": "Acaba sense enviar"
+        },
+        "description": "Fet. El m\u00f2bil encara no coneix aquest porter. Com l'envia Home Assistant ara? Nom\u00e9s es fa un cop i no canvia com arriben els avisos."
+      },
+      "pair_mode": {
+        "title": "Com avisar aquest tel\u00e8fon quan truquin",
+        "description": "Pas 3 de 3, a Home Assistant: tria qu\u00e8 fa {phone} quan sona el porter. S'afegeix als m\u00f2bils que sonen. Per a 'Obrir l'app' i 'Tots dos', al m\u00f2bil: Configuraci\u00f3 d'Android > Aplicacions > Home Assistant > Mostra sobre altres apps ha d'estar perm\u00e8s.",
+        "data": {
+          "ring_mode": "Quan truquin"
         }
       }
     },
@@ -90,9 +99,9 @@
   "selector": {
     "ring_mode": {
       "options": {
-        "notify": "Notificaci\u00f3 per tocar",
-        "open_app": "Obre l'app directament",
-        "both": "Tots dos"
+        "open_app": "Obrir l'app (recomanat): pantalla de trucada sobre el bloqueig. Cal que l'app de Home Assistant del m\u00f2bil tingui 'Mostra sobre altres apps'",
+        "notify": "Notificaci\u00f3: nom\u00e9s un av\u00eds amb foto, cal tocar-lo",
+        "both": "Tots dos (per defecte): obre l'app i deixa la notificaci\u00f3 de reserva"
       }
     },
     "quick_icon": {

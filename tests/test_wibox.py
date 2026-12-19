@@ -521,11 +521,34 @@ async def test_pairing_a_phone_from_the_options(hass: HomeAssistant, hass_storag
     entry = await _entry(hass)
     result, code = await _pair_flow(hass, entry)
     prefix, phone_id, _ = code.split(":")
-    assert prefix == "wiboxcall1" and result["step_id"] == "pair_done"
+    assert prefix == "wiboxcall1" and result["step_id"] == "pair_mode"
+    # How this phone is alerted: "both" is preselected, "open_app" first (recommended).
+    mode = next(k for k in result["data_schema"].schema if str(k) == "ring_mode")
+    assert mode.default() == "both" and result["data_schema"].schema[mode].config["options"][0] == "open_app"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"ring_mode": "both"})
+    assert result["step_id"] == "pair_done"
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "open_app"})
     await hass.async_block_till_done()
     assert calls[-1].data["message"] == "command_activity"
     assert hass_storage[f"{DOMAIN}.keys"]["data"]["mobile_app_phone"]["id"] == phone_id
+
+
+async def test_each_phone_keeps_the_alert_chosen_when_paired(hass: HomeAssistant) -> None:
+    """A phone paired with "notification" gets only the notification; it is added to the phones that ring; the others
+    follow the intercom's default."""
+    entry, calls, keys = await _paired(hass, phones=("mobile_app_phone",), ring_mode="both")
+    calls["mobile_app_tablet"] = async_mock_service(hass, "notify", "mobile_app_tablet")
+    result, _ = await _pair_flow(hass, entry, phone="mobile_app_tablet")
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"ring_mode": "notify"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "skip"})
+    await hass.async_block_till_done()
+    assert entry.options["phone_ring_modes"] == {"mobile_app_tablet": "notify"}
+    assert entry.options["notify"] == ["mobile_app_phone", "mobile_app_tablet"]
+    assert entry.options["quick_options"][0]["label"] == "Open door"  # the rest of the options kept
+    fire(hass, "ringing", "call-9")
+    await hass.async_block_till_done()
+    assert [c.data["message"] for c in calls["mobile_app_phone"]] == ["command_activity", "Someone is at the door"]
+    assert [c.data["message"] for c in calls["mobile_app_tablet"]] == ["Someone is at the door"]
 
 
 async def test_quick_options_are_added_edited_and_removed(hass: HomeAssistant) -> None:

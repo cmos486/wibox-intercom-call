@@ -40,7 +40,7 @@ Media never goes through Home Assistant: the phone and go2rtc talk directly, go2
 2. It starts the ring (`ring id` = call id), fires `wibox_intercom_call_ring` and, per chosen phone that is paired,
    seals a package: name, ring id, quick options (label and icon only), Home Assistant's external URL, the app
    webhook id and `webrtc = {ws: signed path, exp, ice}`.
-3. Ring mode `open_app`/`both`: `command_activity` to the Companion app first, so the call screen opens as soon as
+3. Ring mode (per phone, chosen when it is paired; the intercom's setting is the default) `open_app`/`both`: `command_activity` to the Companion app first, so the call screen opens as soon as
    possible. Then the snapshot (camera, then the optional image entity, up to 3 tries 1 s apart, because the WiBox can
    give an empty picture in the first second). Ring mode `notify`/`both`: the notification with the picture and an
    Answer action opening the app with the package. A phone that is not paired only gets a notification saying so.

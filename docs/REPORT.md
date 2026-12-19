@@ -166,3 +166,12 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
 - **Checked**: the three icons side by side at real 48 px (detailed vs simplified), the HA icon scaled to 48 px, the
   notification icon; `preview.png` regenerated (now also showing the simplified variant at 128 px). App build and
   tests pass. No code changes.
+
+## v0.1.5: clearer pairing and alert choice
+
+- New pairing step "How to alert this phone when someone rings", per phone, "Both" preselected, "Open the app"
+  marked recommended with the Android permission it needs; the paired phone is added to the phones that ring. Every
+  step says whether it happens in Home Assistant or on the phone (en, es, ca), and so does the app's pairing help.
+- **Tested**: 45 integration tests; new: the pairing flow's alert step (default, order) and a phone paired as
+  "notification" getting only the notification while another follows the default. App build and unit tests pass.
+- **Not checked**: how the texts look in Home Assistant's dialog (no real HA used).

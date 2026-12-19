@@ -18,6 +18,7 @@ from .const import (
     CONF_LIVE_RING,
     CONF_NAME,
     CONF_NOTIFY,
+    CONF_PHONE_MODES,
     CONF_RING_MODE,
     CONF_SNAPSHOT,
     DEFAULT_ICE,
@@ -108,6 +109,11 @@ async def _notify(hass: HomeAssistant, service: str, payload: dict) -> None:
         _LOGGER.warning("Could not notify %s: %s", service, err)
 
 
+def phone_mode(entry: ConfigEntry, service: str) -> str:
+    """How a ring reaches this phone: its own choice from pairing, else the intercom's default."""
+    return entry.options.get(CONF_PHONE_MODES, {}).get(service) or entry.options.get(CONF_RING_MODE, DEFAULT_RING_MODE)
+
+
 async def async_ring(hass: HomeAssistant, entry: ConfigEntry, kind: str, call_id: str | None = None) -> str:
     """Handle one ring of this intercom. The app is opened first (it starts the video itself); the snapshot follows."""
     name = entry.data[CONF_NAME]
@@ -115,7 +121,6 @@ async def async_ring(hass: HomeAssistant, entry: ConfigEntry, kind: str, call_id
     hass.data[DOMAIN].setdefault("snapshots", {}).pop(entry.entry_id, None)  # never the picture of the last ring
     hass.bus.async_fire(EVENT_RING, {"intercom": entry.entry_id, "name": name, "kind": kind, "ring": ring_id})
 
-    mode = entry.options.get(CONF_RING_MODE, DEFAULT_RING_MODE)
     keys: PhoneKeys = hass.data[DOMAIN]["keys"]
     package = build_package(hass, entry, ring=True, ring_id=ring_id)
     phones = list(entry.options.get(CONF_NOTIFY, []))
@@ -123,7 +128,7 @@ async def async_ring(hass: HomeAssistant, entry: ConfigEntry, kind: str, call_id
     for service in phones:
         paired = keys.get(service)
         sealed[service] = seal(paired[0], paired[1], package) if paired is not None else None
-        if sealed[service] is not None and mode in ("open_app", "both"):
+        if sealed[service] is not None and phone_mode(entry, service) in ("open_app", "both"):
             await _notify(hass, service, direct_payload([sealed[service]]))
 
     sources = [s for s in (entry.data.get(CONF_CAMERA), entry.options.get(CONF_SNAPSHOT)) if s]
@@ -133,7 +138,7 @@ async def async_ring(hass: HomeAssistant, entry: ConfigEntry, kind: str, call_id
         image = f"{store_snapshot(hass, entry.entry_id, data)}?t={int(time.time())}"
 
     for service in phones:
-        if sealed[service] is not None and mode == "open_app":
+        if sealed[service] is not None and phone_mode(entry, service) == "open_app":
             continue
         payload = {
             "title": name,
@@ -158,10 +163,9 @@ async def async_ring_ended(hass: HomeAssistant, entry: ConfigEntry, missed: bool
     When the app was opened on the phone too (ring mode open_app or both) the app posts its own missed call
     notification, so the one from Home Assistant is only taken away.
     """
-    mode = entry.options.get(CONF_RING_MODE, DEFAULT_RING_MODE)
     keys: PhoneKeys = hass.data[DOMAIN]["keys"]
     for service in entry.options.get(CONF_NOTIFY, []):
-        app_opened = mode != "notify" and keys.get(service) is not None
+        app_opened = phone_mode(entry, service) != "notify" and keys.get(service) is not None
         if not missed or app_opened:
             await _notify(hass, service, {"message": "clear_notification", "data": {"tag": tag(entry)}})
             continue

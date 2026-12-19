@@ -26,7 +26,7 @@
     <string name="mic_disconnected">Micr\u00f3fono apagado</string>
     <string name="scan_prompt">Escanea el c\u00f3digo QR de emparejamiento que muestra la integraci\u00f3n WiBox Intercom Call en Home Assistant</string>
     <string name="pair">Emparejar</string>
-    <string name="pair_help">Empareja este m\u00f3vil con Home Assistant. En la integraci\u00f3n WiBox Intercom Call, elige Configurar, luego Emparejar un m\u00f3vil, y escanea el c\u00f3digo que muestra.</string>
+    <string name="pair_help">Primero, en Home Assistant: abre la integraci\u00f3n WiBox Intercom Call, elige Configurar, luego Emparejar un m\u00f3vil, y escoge este m\u00f3vil. Despu\u00e9s, aqu\u00ed en el m\u00f3vil: toca el bot\u00f3n de abajo y escanea el c\u00f3digo que muestra Home Assistant. Por \u00faltimo, de vuelta en Home Assistant, elige c\u00f3mo se avisa a este m\u00f3vil.</string>
     <string name="scan_button">Escanear c\u00f3digo QR</string>
     <string name="or_paste">O pega el c\u00f3digo en texto:</string>
     <string name="banner_camera_lost">Se perdi\u00f3 la conexi\u00f3n con la c\u00e1mara. Reintentando cada pocos segundos\u2026</string>

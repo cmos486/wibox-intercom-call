@@ -22,6 +22,7 @@ from .const import (
     CONF_NOTIFY,
     CONF_OPEN_DOOR,
     CONF_QUICK,
+    CONF_PHONE_MODES,
     CONF_RING_MODE,
     CONF_LIVE_RING,
     CONF_RING_TIMEOUT,
@@ -164,6 +165,7 @@ class WiboxCallOptionsFlow(OptionsFlow):
         self._pairing: str | None = None
         self._phone: str | None = None
         self._slot: int | None = None  # the quick option being edited; None for a new one
+        self._options: dict[str, Any] | None = None  # options changed during pairing, saved when the flow ends
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(step_id="init", menu_options=["settings", "quick", "pair", "test_ring"])
@@ -267,11 +269,34 @@ class WiboxCallOptionsFlow(OptionsFlow):
         assert self._pairing is not None
         if user_input is not None:
             self._pairing = None
-            return await self.async_step_pair_done()
+            return await self.async_step_pair_mode()
         schema = vol.Schema(
             {vol.Optional("qr_code"): selector.QrCodeSelector(selector.QrCodeSelectorConfig(data=self._pairing, scale=6, error_correction_level=selector.QrErrorCorrectionLevel.QUARTILE))}
         )
         return self.async_show_form(step_id="pair_show", data_schema=schema, description_placeholders={"code": self._pairing})
+
+    async def async_step_pair_mode(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """How a ring reaches this phone. The phone is also added to the phones that ring."""
+        options = dict(self.config_entry.options)
+        assert self._phone is not None
+        if user_input is not None:
+            options[CONF_PHONE_MODES] = {**options.get(CONF_PHONE_MODES, {}), self._phone: user_input[CONF_RING_MODE]}
+            if self._phone not in options.get(CONF_NOTIFY, []):
+                options[CONF_NOTIFY] = [*options.get(CONF_NOTIFY, []), self._phone]
+            self._options = options
+            return await self.async_step_pair_done()
+        current = options.get(CONF_PHONE_MODES, {}).get(self._phone, DEFAULT_RING_MODE)
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_RING_MODE, default=current): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=list(RING_MODES), translation_key="ring_mode", mode=selector.SelectSelectorMode.LIST)
+                )
+            }
+        )
+        return self.async_show_form(step_id="pair_mode", data_schema=schema, description_placeholders={"phone": self._phone})
+
+    def _finish(self) -> ConfigFlowResult:
+        return self.async_create_entry(data=self._options if self._options is not None else self.config_entry.options)
 
     async def async_step_pair_done(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """After the scan: the phone knows no intercom yet; offer to send them."""
@@ -280,12 +305,12 @@ class WiboxCallOptionsFlow(OptionsFlow):
     async def async_step_open_app(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._phone:
             await async_send_doorbells(self.hass, [self._phone], direct=True)
-        return self.async_create_entry(data=self.config_entry.options)
+        return self._finish()
 
     async def async_step_send_doorbells(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._phone:
             await async_send_doorbells(self.hass, [self._phone])
-        return self.async_create_entry(data=self.config_entry.options)
+        return self._finish()
 
     async def async_step_skip(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_create_entry(data=self.config_entry.options)
+        return self._finish()

@@ -31,10 +31,10 @@
       },
       "settings": {
         "title": "M\u00f3viles y ajustes",
-        "description": "Con 'abrir la app' (o ambos), la app de Home Assistant del m\u00f3vil necesita el permiso de Android 'Mostrar sobre otras apps'.",
+        "description": "En Home Assistant. Cada m\u00f3vil puede tener su propia forma de aviso, elegida al emparejarlo (Emparejar un m\u00f3vil); este ajuste es para los m\u00f3viles que no la tienen.",
         "data": {
           "notify": "M\u00f3viles",
-          "ring_mode": "C\u00f3mo llega el timbre a los m\u00f3viles",
+          "ring_mode": "C\u00f3mo avisar a los m\u00f3viles sin forma de aviso propia",
           "ring_timeout": "Perdida tras (segundos sin respuesta)",
           "ice_servers": "Servidores ICE (STUN, separados por comas)",
           "snapshot_entity": "Imagen de snapshot (opcional, si la c\u00e1mara no da imagen)",
@@ -43,7 +43,8 @@
           "live_ring": "V\u00eddeo en directo mientras suena"
         },
         "data_description": {
-          "live_ring": "Apagado: el m\u00f3vil que suena muestra solo la foto y la videollamada empieza al contestar. Encendido: v\u00eddeo en directo mientras suena. Aviso: con el firmware wibox-media un visor de v\u00eddeo puede ocupar la l\u00ednea del bus del portero e impedir contestar desde el monitor f\u00edsico de casa."
+          "live_ring": "Apagado: el m\u00f3vil que suena muestra solo la foto y la videollamada empieza al contestar. Encendido: v\u00eddeo en directo mientras suena. Aviso: con el firmware wibox-media un visor de v\u00eddeo puede ocupar la l\u00ednea del bus del portero e impedir contestar desde el monitor f\u00edsico de casa.",
+          "ring_mode": "Para 'Abrir la app' y 'Ambos', en cada m\u00f3vil: Ajustes de Android > Aplicaciones > Home Assistant > Mostrar sobre otras apps debe estar permitido."
         }
       },
       "quick": {
@@ -65,21 +66,29 @@
       },
       "pair": {
         "title": "Emparejar un m\u00f3vil",
-        "description": "Elige el m\u00f3vil a emparejar. Emparejados: {paired}. Emparejar de nuevo cambia su clave.",
+        "description": "Paso 1 de 3, en Home Assistant: elige el m\u00f3vil que quieres emparejar. Necesita la app de Home Assistant y WiBox Call instaladas. Emparejados ahora: {paired}. Emparejar de nuevo cambia su clave.",
         "data": {
           "phone": "M\u00f3vil"
         }
       },
       "pair_show": {
-        "title": "Escanea con WiBox Call",
-        "description": "En WiBox Call, abre Ajustes > Emparejar este m\u00f3vil y escanea este c\u00f3digo. Pulsa Enviar al terminar.\n\n`{code}`"
+        "title": "Escanea este c\u00f3digo con el m\u00f3vil",
+        "description": "Paso 2 de 3, en el m\u00f3vil: abre WiBox Call, toca Ajustes > Emparejar este m\u00f3vil y escanea este c\u00f3digo. Despu\u00e9s vuelve aqu\u00ed, a Home Assistant, y pulsa Enviar.\n\nC\u00f3digo, por si lo necesitas: `{code}`"
       },
       "pair_done": {
-        "title": "Emparejado",
+        "title": "Emparejado: env\u00eda el portero al m\u00f3vil",
         "menu_options": {
-          "open_app": "Abrir la app en el m\u00f3vil con los porteros",
-          "send_doorbells": "Enviar una notificaci\u00f3n para a\u00f1adir los porteros",
-          "skip": "Hecho"
+          "open_app": "Abrir WiBox Call en el m\u00f3vil ahora, con el portero a\u00f1adido",
+          "send_doorbells": "Enviar una notificaci\u00f3n al m\u00f3vil; t\u00f3cala all\u00ed para a\u00f1adir el portero",
+          "skip": "Terminar sin enviar"
+        },
+        "description": "Listo. El m\u00f3vil todav\u00eda no conoce este portero. \u00bfC\u00f3mo lo env\u00eda Home Assistant ahora? Solo se hace una vez y no cambia c\u00f3mo llegan los avisos."
+      },
+      "pair_mode": {
+        "title": "C\u00f3mo avisar a este tel\u00e9fono cuando llamen",
+        "description": "Paso 3 de 3, en Home Assistant: elige qu\u00e9 hace {phone} cuando suena el portero. Se a\u00f1ade a los m\u00f3viles que suenan. Para 'Abrir la app' y 'Ambos', en el m\u00f3vil: Ajustes de Android > Aplicaciones > Home Assistant > Mostrar sobre otras apps debe estar permitido.",
+        "data": {
+          "ring_mode": "Cuando llamen"
         }
       }
     },
@@ -90,9 +99,9 @@
   "selector": {
     "ring_mode": {
       "options": {
-        "notify": "Notificaci\u00f3n para tocar",
-        "open_app": "Abrir la app directamente",
-        "both": "Ambos"
+        "open_app": "Abrir la app (recomendado): pantalla de llamada sobre el bloqueo. Requiere que la app de Home Assistant del m\u00f3vil tenga 'Mostrar sobre otras apps'",
+        "notify": "Notificaci\u00f3n: solo un aviso con foto, hay que tocarlo",
+        "both": "Ambos (por defecto): abre la app y deja la notificaci\u00f3n de respaldo"
       }
     },
     "quick_icon": {

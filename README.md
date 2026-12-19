@@ -92,9 +92,15 @@ only use is signing the signalling addresses. It is removed with the last interc
 1. Install `wiboxcall-<version>.apk` from the [releases](https://github.com/cmos486/wibox-intercom-call/releases)
    (allow installing from your browser or file manager). The app checks these releases for updates (Settings > About)
    and offers the newer APK; every release is signed with the same key, so it installs over the old one.
-2. In Home Assistant: the integration > Configure > Pair a phone, choose the phone, and scan the QR code from the app
-   (Settings > Pair this phone). Then choose "Open the app on the phone with the intercoms".
-3. Configure > Send a test ring.
+2. Pair it (three steps, the screens say where each one happens):
+   1. **In Home Assistant**: the integration > Configure > Pair a phone, and choose the phone.
+   2. **On the phone**: WiBox Call > Settings > Pair this phone, and scan the QR code Home Assistant shows. Back in
+      Home Assistant, press Submit.
+   3. **In Home Assistant**: choose how this phone is alerted when someone rings: *Open the app* (recommended: call
+      screen over the lock screen; the Home Assistant app on the phone needs "Display over other apps"),
+      *Notification* (an alert with the picture, to tap) or *Both* (default: opens the app, the notification stays as
+      a backup). Then send the intercom to the phone (open the app now, or a notification to tap).
+3. In Home Assistant: Configure > Send a test ring.
 
 ### Android permissions
 
@@ -109,7 +115,8 @@ only use is signing the signalling addresses. It is removed with the last interc
 
 ## Settings (Configure in Home Assistant)
 
-- **Phones and settings**: phones to ring; how a ring arrives (notification, open the app, both: default both); missed
+- **Phones and settings**: phones to ring; how to alert phones without their own choice from pairing (open the app,
+  notification, both: default both); missed
   after N seconds; **live video while ringing** (default off: the ringing phone shows the snapshot and the video starts
   when you answer. Turning it on gives live video while it rings, but with wibox-media a video viewer can hold the
   intercom bus line and stop the indoor monitor from answering); ICE servers (default `stun:stun.cloudflare.com:3478`); an optional image entity used for the

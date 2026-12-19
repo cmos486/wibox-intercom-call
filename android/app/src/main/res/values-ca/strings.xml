@@ -26,7 +26,7 @@
     <string name="mic_disconnected">Micr\u00f2fon apagat</string>
     <string name="scan_prompt">Escaneja el codi QR d\'aparellament que mostra la integraci\u00f3 WiBox Intercom Call a Home Assistant</string>
     <string name="pair">Aparellar</string>
-    <string name="pair_help">Aparella aquest m\u00f2bil amb Home Assistant. A la integraci\u00f3 WiBox Intercom Call, tria Configura, despr\u00e9s Aparella un m\u00f2bil, i escaneja el codi que mostra.</string>
+    <string name="pair_help">Primer, a Home Assistant: obre la integraci\u00f3 WiBox Intercom Call, tria Configura, despr\u00e9s Aparella un m\u00f2bil, i escull aquest m\u00f2bil. Despr\u00e9s, aqu\u00ed al m\u00f2bil: toca el bot\u00f3 de sota i escaneja el codi que mostra Home Assistant. Finalment, de nou a Home Assistant, tria com s\'avisa aquest m\u00f2bil.</string>
     <string name="scan_button">Escaneja el codi QR</string>
     <string name="or_paste">O enganxa el codi en text:</string>
     <string name="banner_camera_lost">S\'ha perdut la connexi\u00f3 amb la c\u00e0mera. Reintentant cada pocs segons\u2026</string>

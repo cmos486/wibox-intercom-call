@@ -27,7 +27,7 @@
     <string name="mic_disconnected">Microphone off</string>
     <string name="scan_prompt">Scan the pairing QR code that the WiBox Intercom Call integration shows in Home Assistant</string>
     <string name="pair">Pair</string>
-    <string name="pair_help">Pair this phone with Home Assistant. In the WiBox Intercom Call integration, choose Configure, then Pair a phone, and scan the code it shows.</string>
+    <string name="pair_help">First, in Home Assistant: open the WiBox Intercom Call integration, choose Configure, then Pair a phone, and pick this phone. Then, here on the phone: tap the button below and scan the code Home Assistant shows. Finally, back in Home Assistant, choose how this phone is alerted.</string>
     <string name="scan_button">Scan QR code</string>
     <string name="or_paste">Or paste the text code:</string>
     <string name="banner_camera_lost">The connection to the camera was lost. Trying again every few seconds\u2026</string>

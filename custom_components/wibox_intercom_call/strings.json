@@ -31,10 +31,10 @@
       },
       "settings": {
         "title": "Phones and settings",
-        "description": "With 'open the app' (or both), the Home Assistant app on the phone needs the Android permission 'Display over other apps'.",
+        "description": "In Home Assistant. Each phone can have its own way of being alerted, chosen when it is paired (Pair a phone); the setting below is for phones without one.",
         "data": {
           "notify": "Phones",
-          "ring_mode": "How a ring reaches the phones",
+          "ring_mode": "How to alert phones that have no choice of their own",
           "ring_timeout": "Missed after (seconds without an answer)",
           "ice_servers": "ICE servers (STUN, comma separated)",
           "snapshot_entity": "Snapshot image (optional, used when the camera gives no picture)",
@@ -43,7 +43,8 @@
           "live_ring": "Live video while ringing"
         },
         "data_description": {
-          "live_ring": "Off: the ringing phone shows only the snapshot, and the video call starts when you answer. On: live video while it rings. Warning: with the wibox-media firmware a video viewer can hold the intercom bus line, which may stop the indoor monitor from answering the call."
+          "live_ring": "Off: the ringing phone shows only the snapshot, and the video call starts when you answer. On: live video while it rings. Warning: with the wibox-media firmware a video viewer can hold the intercom bus line, which may stop the indoor monitor from answering the call.",
+          "ring_mode": "For 'Open the app' and 'Both', on each phone: Android Settings > Apps > Home Assistant > Display over other apps must be allowed."
         }
       },
       "quick": {
@@ -65,21 +66,29 @@
       },
       "pair": {
         "title": "Pair a phone",
-        "description": "Choose the phone to pair. Paired now: {paired}. Pairing again replaces its key.",
+        "description": "Step 1 of 3, in Home Assistant: choose the phone to pair. It needs the Home Assistant app, and WiBox Call installed. Paired now: {paired}. Pairing again replaces its key.",
         "data": {
           "phone": "Phone"
         }
       },
       "pair_show": {
-        "title": "Scan with WiBox Call",
-        "description": "In WiBox Call on the phone, open Settings > Pair this phone and scan this code. Press Submit when done.\n\n`{code}`"
+        "title": "Scan this code with the phone",
+        "description": "Step 2 of 3, on the phone: open WiBox Call, tap Settings > Pair this phone and scan this code. Then come back here, to Home Assistant, and press Submit.\n\nCode, if you need it: `{code}`"
       },
       "pair_done": {
-        "title": "Paired",
+        "title": "Paired: send the intercom to the phone",
         "menu_options": {
-          "open_app": "Open the app on the phone with the intercoms",
-          "send_doorbells": "Send a notification to add the intercoms",
-          "skip": "Done"
+          "open_app": "Open WiBox Call on the phone now, with the intercom added",
+          "send_doorbells": "Send a notification to the phone; tap it there to add the intercom",
+          "skip": "Finish without sending"
+        },
+        "description": "Done. The phone does not know this intercom yet. How should Home Assistant send it now? This is only done once and does not change how rings arrive."
+      },
+      "pair_mode": {
+        "title": "How to alert this phone when someone rings",
+        "description": "Step 3 of 3, in Home Assistant: choose what {phone} does when the doorbell rings. It is added to the phones that ring. For 'Open the app' and 'Both', on the phone: Android Settings > Apps > Home Assistant > Display over other apps must be allowed.",
+        "data": {
+          "ring_mode": "When someone rings"
         }
       }
     },
@@ -90,9 +99,9 @@
   "selector": {
     "ring_mode": {
       "options": {
-        "notify": "Notification to tap",
-        "open_app": "Open the app straight away",
-        "both": "Both"
+        "open_app": "Open the app (recommended): a call screen over the lock screen. Needs the Home Assistant app on the phone to have 'Display over other apps'",
+        "notify": "Notification: only an alert with the picture, which you have to tap",
+        "both": "Both (default): opens the app and leaves the notification as a backup"
       }
     },
     "quick_icon": {
