@@ -26,7 +26,7 @@ object MissedNotification {
         )
         val time = DateFormat.getTimeFormat(context).format(Date(entry.id))
         val builder = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_q_bell)
+            .setSmallIcon(R.drawable.ic_stat_wibox)  // the icon's silhouette, see docs/brand
             .setContentTitle(context.getString(R.string.missed_title))
             .setContentText("${entry.doorbellName} \u00b7 $time")
             .setContentIntent(open)

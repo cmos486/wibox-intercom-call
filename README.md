@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/out/call/icon-256.png" width="128" height="128" alt="WiBox Intercom Call icon"></p>
+
 # WiBox Intercom Call
 
 When someone rings the street door, your Android phone shows a real call screen: it wakes the screen, shows over the

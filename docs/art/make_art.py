@@ -182,43 +182,6 @@ def write_mic():
 HA_BLUE = "#03A9F4"
 
 
-def write_logo():
-    """The app's logo: a doorbell camera with a microphone button and sound waves, in the flat filled style of the
-    Material Design Icons that Home Assistant uses. White on Home Assistant's blue; as an adaptive icon for Android
-    (with a one-colour layer for themed icons) and as an SVG."""
-    # Drawn on a 24 grid. The body has holes (evenodd): a lens and a microphone button.
-    body = (rrect(3, 2, 11, 20, 3) + " " + circle(8.5, 7.5, 3.3) + " " + circle(8.5, 16.2, 1.9))
-    lens = circle(8.5, 7.5, 1.4)
-    waves = ["M17.2,8.6 A5.2,5.2 0 0 1 17.2,15.4", "M20.1,5.4 A9.2,9.2 0 0 1 20.1,18.6"]
-
-    def foreground(color):
-        wave_paths = "\n".join(f'        <path android:pathData="{w}" android:strokeColor="{color}" android:strokeWidth="1.9" android:strokeLineCap="round" android:fillColor="#00000000"/>' for w in waves)
-        return ('<?xml version="1.0" encoding="utf-8"?>\n<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
-                '    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">\n'
-                '    <group android:translateX="21.4" android:translateY="21" android:scaleX="2.75" android:scaleY="2.75">\n'
-                f'        <path android:pathData="{body}" android:fillColor="{color}" android:fillType="evenOdd"/>\n'
-                f'        <path android:pathData="{lens}" android:fillColor="{color}"/>\n{wave_paths}\n'
-                '    </group>\n</vector>\n')
-
-    (RES / "drawable" / "ic_launcher_foreground.xml").write_text(foreground("#FFFFFF"))
-    (RES / "drawable" / "ic_launcher_monochrome.xml").write_text(foreground("#000000"))
-    (RES / "values" / "ic_launcher_background.xml").write_text(
-        f'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">{HA_BLUE}</color>\n</resources>\n')
-    (RES / "mipmap-anydpi-v26").mkdir(exist_ok=True)
-    for name in ("ic_launcher", "ic_launcher_round"):
-        (RES / "mipmap-anydpi-v26" / f"{name}.xml").write_text(
-            '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-            '    <background android:drawable="@color/ic_launcher_background"/>\n'
-            '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>\n'
-            '    <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>\n</adaptive-icon>\n')
-    wave_svg = "\n".join(f'    <path d="{w}" stroke="#fff" stroke-width="1.9" stroke-linecap="round" fill="none"/>' for w in waves)
-    (ROOT / "docs/art" / "logo.svg").write_text(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">\n'
-        f'  <rect width="108" height="108" rx="24" fill="{HA_BLUE}"/>\n'
-        '  <g transform="translate(21.4 21) scale(2.75)">\n'
-        f'    <path d="{body}" fill="#fff" fill-rule="evenodd"/>\n    <path d="{lens}" fill="#fff"/>\n{wave_svg}\n  </g>\n</svg>\n')
-
-
 def write_ui_icons():
     """The icon set of the app's screens: 24 unit grid, light outlines, written as vector drawables and SVG."""
     icons = {
@@ -262,5 +225,5 @@ for art_name, art in ART.items():
 write_gear()
 write_mic()
 write_ui_icons()
-write_logo()
+# The app icon (launcher, monochrome, notification) now comes from docs/brand/build.py.
 print("wrote settings and microphone icons")

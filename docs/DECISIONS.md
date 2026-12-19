@@ -176,3 +176,23 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   (the data would stay public in old commits).
 - **Why**: the brief asks for no personal data in the public history. Reocom's upstream commits only hold Reolink
   example addresses (192.168.1.20), which are not personal and were kept. Commit author emails were kept, as asked.
+
+## Icons: one family system for the WiBox projects (v0.1.3)
+
+- **Decision**: a shared icon kit (master in wibox-media `docs/brand/`, copied into each repo's `docs/brand/`): a
+  rounded teal tile, the WiBox module drawn simply (slightly tall box with depth, Wi-Fi mark, LED, slider button,
+  vents), and an amber badge with the project's glyph: chip with `<>` (firmware), screen with play (card), door and
+  handset (this repo). Flat, thick round outlines (14 px at 512) so it reads at 48 px. No Fermax marks.
+- **Palette**: tile `#23707A`, ink `#10292E`, body `#F7F5F0`, body side `#CBD9DB`, accent `#FFB238`.
+- **Alternatives**: a dark tile (disappears on Home Assistant's dark theme) or a white one (disappears on the light
+  theme), each needing `dark_*` variants; the green door icon of v0.1.0 (no family resemblance).
+- **Why**: the mid teal contrasts with both HA backgrounds (`#F5F6F7`, `#111418`), so one icon set serves both
+  themes and no `dark_icon`/`dark_logo` is shipped. The HA `logo` is the transparent mark (module + badge), whose
+  light body and amber badge read on both themes.
+- **Android**: the adaptive icon uses PNG layers per density (foreground = the mark drawn at 72 of 108 dp, background =
+  the tile colour, monochrome = the mark's silhouette for themed icons) plus legacy square/round 48 dp PNGs. The
+  notification small icon `ic_stat_wibox` is the same silhouette (white on transparent, ink details as holes), and
+  the ring screen shows the mark on a tile-coloured disc with amber rings. PNG instead of vector drawables: one
+  pipeline (`docs/brand/build.py`: rsvg-convert + ImageMagick) for every output, no hand-made SVG to VectorDrawable
+  conversion. `docs/art/make_art.py` no longer writes the launcher icon.
+- **Handset glyph**: the Material Design "phone" path (Apache-2.0, like the rest of the in-app art).

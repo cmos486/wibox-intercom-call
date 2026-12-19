@@ -146,3 +146,14 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
   suggest none, no phone ticked with four mobile_app services. The 3 behaviour tests fail on v0.1.1 and pass now.
   Stream sources are mocked (`async_get_stream_source`), not read from a real Generic Camera.
 - **Not tested**: on your Home Assistant. The app is unchanged apart from its version number.
+
+## v0.1.3: family icons
+
+- New icon (see DECISIONS, "Icons"): Home Assistant brand files (`icon`, `icon@2x`, `logo`, `logo@2x`), Android
+  adaptive icon with a monochrome layer, legacy mipmaps, a notification small icon (silhouette), ring screen logo, and
+  the README header. Kit and preview in `docs/brand/`.
+- **Checked**: on the Android 15 emulator, the launcher icon (circle mask), the ring screen and the missed call
+  notification's small icon; the 48 px icon and the monochrome layer viewed at real size; 44 integration tests,
+  app unit tests and the build pass.
+- **Not checked**: themed icons on a real launcher (the monochrome layer was only viewed as an image); how Home
+  Assistant shows the brand files (not looked at in a real Home Assistant).

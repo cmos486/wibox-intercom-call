@@ -1,0 +1,62 @@
+# WiBox family icons
+
+One icon system for the WiBox projects: the same tile, the same simplified WiBox module, and a round badge with
+each project's own glyph. Flat drawing, thick outlines, readable at 48 px. No Fermax logos, names or marks.
+
+| Project | Glyph | File |
+|---|---|---|
+| [wibox-media](https://github.com/cmos486/wibox-media) (firmware) | chip with code brackets | `glyphs/firmware.svg` |
+| [wibox-intercom-video-card](https://github.com/cmos486/wibox-intercom-video-card) | screen playing video | `glyphs/card.svg` |
+| [wibox-intercom-call](https://github.com/cmos486/wibox-intercom-call) | door and phone handset | `glyphs/call.svg` |
+
+![preview](preview.png)
+
+The master copy is in [wibox-media's docs/brand](https://github.com/cmos486/wibox-media/tree/custom/docs/brand). This repo keeps its own glyph and copy of the kit. The other repos carry a copy of `template.svg`, `build.py` and their own
+glyph in their `docs/brand/`.
+
+## Palette
+
+| Role | Hex | Used for |
+|---|---|---|
+| Tile | `#23707A` | background square. A mid teal: it contrasts with both Home Assistant's light (`#F5F6F7`) and dark (`#111418`) backgrounds, so one icon serves both themes |
+| Ink | `#10292E` | every outline and detail |
+| Body | `#F7F5F0` | the module's front, light fills inside glyphs |
+| Body side | `#CBD9DB` | the module's depth |
+| Accent | `#FFB238` | the badge, the module's LED |
+
+Outlines are 14 px at 512 (module and badge), 16 px for the Wi-Fi arcs, 9 to 12 px inside glyphs, all round caps and
+joins. Tile corner radius 112 px at 512.
+
+## Layers (`template.svg`, 512 x 512)
+
+1. `background`: the rounded tile. Removed for the transparent "mark" (logos, Android adaptive foreground).
+2. `module`: the WiBox drawn simply: a slightly tall rounded box with depth, Wi-Fi mark, LED, slider button and vents.
+3. `glyph`: the amber badge (centre 352,352, radius 114) and, at `<!--GLYPH-->`, the project's glyph.
+
+## Sizes produced (`out/<project>/`)
+
+- `icon.svg`, `icon-512/256/128/48.png`: the full icon.
+- `mark.svg`, `mark-*.png`: without the tile, transparent.
+- `mono-*.png`: one-colour silhouette of the mark (ink details become holes) for Android themed icons and
+  notification icons.
+- `build.py <project> --ha DIR`: Home Assistant brand files `icon.png` (256), `icon@2x.png` (512), `logo.png` (256),
+  `logo@2x.png` (512, the transparent mark). No `dark_*` files: the tile works on both themes.
+- `build.py <project> --android RES`: adaptive launcher layers per density (108 dp; the mark drawn at 72 dp so it
+  stays in the 66 dp safe zone), the monochrome layer, legacy square and round 48 dp icons, and `drawable-*/ic_stat_wibox.png` (24 dp
+  notification icon). The background colour is the tile colour, set in the app's resources.
+
+## Regenerate
+
+Needs `rsvg-convert` (librsvg) and ImageMagick 7 (`magick`); Python standard library only.
+
+```
+python3 build.py              # all glyphs -> out/, and preview.png (512, 128 and 48 px on light and dark)
+```
+
+## A new project
+
+1. Draw its glyph in `glyphs/<name>.svg`: one `<g>` with plain shapes in the palette above, inside a circle of radius
+   64 around (352, 352) (the template shows that circle as a guide; the badge shows the glyph at 1.12x). Ink outlines
+   9 to 12 px, light fills `#F7F5F0`, solid parts in ink. Keep it to two or three shapes so it reads at 48 px.
+2. `python3 build.py <name>` and check `preview.png` and `out/<name>/icon-48.png` at real size.
+3. Copy `template.svg`, `build.py`, `glyphs/<name>.svg` and this README into the new repo's `docs/brand/`.
