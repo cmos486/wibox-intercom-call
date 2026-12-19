@@ -112,7 +112,7 @@ cd android && ./gradlew testDebugUnitTest assembleDebug        # JDK 17, Android
 python3 scripts/signalling_check.py --help                   # WebRTC signalling against a local go2rtc
 ```
 
-Design notes: [docs/DESIGN.md](docs/DESIGN.md). Decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
+Design notes: [docs/DESIGN.md](docs/DESIGN.md). Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Status and test report: [docs/REPORT.md](docs/REPORT.md).
 
 ## License
 

@@ -1,0 +1,91 @@
+# Report v0.1.0
+
+What was built, what was tested and how, and what still needs your doorbell, your Home Assistant and your phone.
+Nothing was installed, restarted or changed on your production Home Assistant (ha.example.com).
+
+## Phases
+
+| Phase | Commit | Content |
+|---|---|---|
+| F1 | 119f79d, ba39f4a | Fork of Reocom (history kept, `upstream` remote). Reolink removed: Baichuan client, Reolink entities, chime, manual camera mode. Renamed to `wibox_intercom_call` / `es.cmos486.wiboxcall` / WiBox Call. LICENSE, NOTICE with Reocom and patrick11994 attribution. |
+| F2 | 119f79d | Integration driven by `event.*_call_event`: ring on `ringing`, several phones, answered (phone, handset, door sensor) and missed (WiBox end events, timeout), snapshot with retries, open door quick option by default, encrypted app channel. |
+| F3 | ba39f4a, e734d38 | WebRTC in the app (libwebrtc), signed signalling URL via an integration system user, renewed over the app channel, reconnection with backoff. |
+| F4 | ba39f4a, e734d38 | Push to talk with slide-to-lock, echo cancellation, door ducking while talking, reconnection keeps the mic. |
+| F5 | this commit | Docs (README, DESIGN, DECISIONS, this report), APK, tag v0.1.0, pre-release. |
+
+The app commit ba39f4a covers F1 to F4 at once (see DECISIONS). The integration commit before it leaves `android/`
+not compiling: build from ba39f4a or later.
+
+## Tested (actually run)
+
+- **Integration, 36 pytest tests** (`pytest`, pytest-homeassistant-custom-component, a real Home Assistant core in
+  the test process): config flow and options; system user creation, reuse and removal; ring per mode (notify,
+  open_app, both) and per phone (paired, not paired); ignoring stale, `unavailable`-restored and repeated `ringing`;
+  snapshot retries and image entity fallback; the snapshot view refusing anonymous access; answered by `established`,
+  by handset, by `door_opened`, by door sensor, by phone; missed by WiBox event and by timeout, with the right
+  notifications/clears; app channel (button, answered, poll, webrtc, sealed snapshot, refusing replays, old messages,
+  wrong keys); **the signed URL is accepted by a copy of AlexxIT's permission check with the system user, rejected
+  after expiry and with a changed entity**; pairing; quick options; services; Spanish texts.
+- **App unit tests, 26** (`./gradlew testDebugUnitTest`): sealed package format against Reocom's fixed vectors,
+  package parsing with `webrtc`, `wsUrl()`, pairing QR, ring history, signal level, updater versions.
+- **Signalling against a real go2rtc 1.11** (local binary, test stream: H.264 test pattern + PCMA tone), with
+  `scripts/signalling_check.py` (aiortc, same offer shapes and messages as the app): full call, without mic, video
+  only. All three connected in under 0.3 s and received video and audio.
+- **The app itself on an Android 15 emulator (arm64) against that go2rtc**, with packages from
+  `scripts/make_test_package.py`:
+  - live call: connected in about 3.5 s after launch (emulator), first frame shown, timer, signal bars;
+  - ring with the screen off: screen turned on, ring screen over it, live video in the round badge (video-only
+    session), "Abrir puerta" behind Quick options;
+  - slide to answer: the ring session closed, a new audio+video session connected in 2 s, call screen;
+  - push to talk: "Talking - slide up to lock", mic track on;
+  - go2rtc killed mid call: retries at 1, 2, 4, 8, 15 s, then kept retrying; go2rtc started again: reconnected by
+    itself;
+  - Spanish UI (strings, settings screen), the Companion check card ("not installed" on the emulator).
+  Bugs found there and fixed: the call timer counted from the ring instead of the answer; signal bars stayed lit after
+  the call dropped.
+- `./gradlew assembleDebug`: debug APK, 23 MB (ARM only).
+
+## Not tested (needs your hardware or install)
+
+- Anything with the **real WiBox**: the actual event sequence and `call_id`s, the snapshot timing, the camera's
+  codecs, **the ONVIF backchannel receiving the phone's audio** (the emulator test proves the mic track is sent, not
+  that the WiBox plays it), echo and volume levels at the door.
+- **Your Home Assistant**: AlexxIT WebRTC proxying the signed URL (only tested against a copy of its permission check),
+  your reverse proxy passing the WebSocket, `command_activity` and notifications from the Companion, the external URL
+  from home (NAT loopback).
+- **Your phone (your phone)**: lock screen behaviour, alarm stream ring with Do Not Disturb, Motorola battery
+  optimisation killing the Companion, real microphone and hardware AEC, Wi-Fi to mobile handover, the real overlay
+  permission check against the Companion (on the emulator it said "not installed", which is right there).
+- **Media away from home**: go2rtc :8555 reachable from outside with STUN only. If your mobile carrier does
+  symmetric NAT, WebRTC without TURN can fail; the app will then show "camera disconnected".
+- The GitHub Actions release build (runs on the tag; see below).
+
+## Install
+
+1. Home Assistant: copy `custom_components/wibox_intercom_call` into `config/custom_components/` (or add the repo to
+   HACS as a custom repository; it is private, so HACS needs a GitHub token), restart, *Add integration* -> WiBox Intercom
+   Call. Pick the event, camera, open door button, door sensor and `notify.mobile_app_my_phone`.
+2. Phone: install `wiboxcall-0.1.0.apk` from the release (allow unknown sources). Open it, *Pair this phone*.
+3. Home Assistant: integration -> *Configure* -> *Pair a phone*, scan the QR with the app.
+4. Companion app: allow *Display over other apps* (the app's settings card links there), and exclude the Companion
+   from battery optimisation.
+5. *Configure* -> *Test ring*.
+
+The integration needs AlexxIT WebRTC >= 3.7 (already there, used by the card) and go2rtc with the camera stream and
+`webrtc.candidates` set to your public address (already there).
+
+## Doubts and decisions to review
+
+- **APK signing**: the v0.1.0 APK is a debug build signed with a CI or local debug key. A later APK signed with
+  another key will not install over it (uninstall first, then pair again). If you want updates, create a release
+  keystore and add `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD` as repo secrets.
+- **External URL only**: if `ha.example.com` does not resolve or loop back at home, I need to send the internal URL
+  too.
+- **Video-only while ringing**: answering costs about a second of reconnection (2 s on the emulator). The
+  alternative is one session with audio from the start, at the cost of the ring being ducked and the mic indicator.
+- **Offer shape** copied from your card (mic sendonly + video + audio recvonly), not the "audio sendrecv" in the brief.
+- **Only `ringing`** starts a ring; `ring_repeated` is ignored.
+- The **system user** "WiBox Intercom Call" (read-only group) appears under Settings -> People with "show system
+  users"; it is removed with the last intercom.
+- **Updater** disabled while the repo is private.
+- Frigate links in the history are kept from Reocom (off unless configured).
