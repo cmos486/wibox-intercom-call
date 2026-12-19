@@ -50,4 +50,18 @@ class UpdaterTest {
     @Test fun aTagWithoutANumberIsNoRelease() {
         assertNull(Updater.parse("""{"tag_name":"nightly"}"""))
     }
+
+    @Test fun picksTheNewestPublishedReleaseIncludingPreReleases() {
+        val base = "https://github.com/cmos486/wibox-intercom-call/releases"
+        val json = """[
+            {"tag_name":"v0.3.0","draft":true,"body":"","html_url":"$base/tag/v0.3.0","assets":[]},
+            {"tag_name":"v0.2.0","draft":false,"prerelease":true,"body":"b","html_url":"$base/tag/v0.2.0",
+             "assets":[{"name":"wiboxcall-0.2.0.apk","browser_download_url":"$base/download/v0.2.0/wiboxcall-0.2.0.apk"}]},
+            {"tag_name":"v0.1.0","draft":false,"prerelease":true,"body":"","html_url":"$base/tag/v0.1.0","assets":[]}
+        ]"""
+        val r = Updater.parseList(json)!!
+        assertEquals("0.2.0", r.version)
+        assertEquals("$base/download/v0.2.0/wiboxcall-0.2.0.apk", r.apkUrl)
+        assertNull(Updater.parseList("[]"))
+    }
 }

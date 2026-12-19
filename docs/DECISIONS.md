@@ -59,7 +59,7 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
 ## The phones get Home Assistant's external URL (prefer_external)
 
 - **Alternatives**: the internal URL, as in Reocom (VPN use); sending both and trying them in order.
-- **Why**: the requirement is "at home and away without VPN". The external URL (`ha.example.com` behind your reverse
+- **Why**: the requirement is "at home and away without VPN". The external URL (your Home Assistant behind a reverse
   proxy) also works from home if the router does NAT loopback or split DNS. If it does not, this is the first thing to
   change: send both URLs.
 
@@ -109,10 +109,12 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
 - **Why**: libwebrtc's AEC is good and the browser card uses it. The door is also turned down to 30 % while you talk.
   The setting is kept in the app.
 
-## Updater disabled (Updater.ENABLED = false)
+## Updater on, reading the public release list (pre-releases included)
 
-- **Why**: the repository is private, so GitHub answers 404 to the app's anonymous request. The code stays, pointed
-  at the new repo; set `ENABLED = true` if the repo becomes public.
+- **Alternatives**: `/releases/latest` (skips pre-releases, and every release here is a pre-release); off (it was off
+  while the repo was private, since GitHub answers 404 to an anonymous client).
+- **Why**: the repo is public now. The app reads `/releases?per_page=10`, skips drafts, takes the highest version and
+  only downloads an `.apk` from this repo's own release downloads. Android refuses an update signed with another key.
 
 ## Manual camera mode removed
 
@@ -128,12 +130,34 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
 
 - **Decision**: built locally with Homebrew openjdk@17 and android-commandlinetools (SDK 35). GitHub Actions builds
   too: `tests.yml` runs the tests and a debug build; `release.yml` attaches an APK to a `v*` tag.
-- The release APK is the **debug build** (debug key) unless signing secrets are set. Android only installs an update
-  over an APK signed with the same key, so before relying on updates, create a release key and add it as secrets
-  (see release.yml). See the report.
+- **Release signing**: one release keystore, generated locally, kept **outside the repo**, and given to CI as the
+  `SIGNING_*` repository secrets; `release.yml` signs every tagged APK with it. Alternatives: the debug key (each CI
+  runner makes its own, so no update would install over another); committing a keystore (anyone could sign "updates").
+  If the keystore is lost, users must uninstall and install again.
 
 ## Signalling verification without the doorbell
 
 - **Decision**: `scripts/signalling_check.py` (aiortc) runs the same offer and messages against a local go2rtc
   (binary, no Docker; Docker was not running). The Kotlin session was also run on an Android emulator against the same
   go2rtc (see REPORT for what was and was not proven).
+
+## Entity ids are never assumed
+
+- **Decision**: every entity is picked in the config flow. Suggestions only: the `*_call_event` event entity if there
+  is exactly one, then the camera, `*_open_door` button and `*_door_unlocked` sensor **on the same device** (entity
+  registry), else by those firmware suffixes when unique, else nothing. The app never knows entity ids: it gets the
+  signed path from Home Assistant.
+- **Alternatives**: matching the author's entity names (what v0.1.0 drafts did through a `wifi_intercom` camera match).
+- **Why**: renamed entities, several cameras and several WiBoxes must all work.
+
+## Public repository, history rewritten first
+
+- **Decision**: before making `cmos486/wibox-intercom-call` public, the commits made since the fork were rewritten
+  (`git filter-repo --replace-text`) to swap the author's Home Assistant host, phone notify service and entity ids for
+  generic examples (`ha.example.com`, `mobile_app_my_phone`, `camera.my_intercom`...). Then main and the tag were
+  force-pushed, the old v0.1.0 pre-release was deleted and made again, and the visibility was changed with
+  `gh repo edit --visibility public`.
+- **Alternatives**: a fresh repo with one squashed commit (loses Reocom's history and attribution); leaving the history
+  (the data would stay public in old commits).
+- **Why**: the brief asks for no personal data in the public history. Reocom's upstream commits only hold Reolink
+  example addresses (192.168.1.20), which are not personal and were kept. Commit author emails were kept, as asked.

@@ -14,6 +14,7 @@ from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components.camera import Image
 from homeassistant.components.http import KEY_HASS_USER, HomeAssistantView
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events, async_fire_time_changed, async_mock_service
@@ -117,6 +118,33 @@ async def test_setup_picks_the_wibox_entities_and_adds_open_door(hass: HomeAssis
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], DATA)
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
+
+
+async def test_suggestions_come_from_the_events_device_whatever_the_names(hass: HomeAssistant) -> None:
+    """Renamed entities and a second camera: the suggestions follow the event entity's device, and are only suggestions."""
+    entry = MockConfigEntry(domain="mqtt")
+    entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("mqtt", "wibox1")})
+    reg = er.async_get(hass)
+    for domain, uid, object_id in (("event", "e", "porch_call_event"), ("camera", "c", "porch"), ("button", "b", "porch_open_door"),
+                                   ("button", "r", "porch_restart"), ("binary_sensor", "s", "porch_door_unlocked")):
+        reg.async_get_or_create(domain, "mqtt", uid, suggested_object_id=object_id, device_id=device.id)
+    hass.states.async_set("event.porch_call_event", "unknown")
+    hass.states.async_set("camera.garden", "idle")  # another camera, not the intercom's
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    schema = {str(k): k.description for k in result["data_schema"].schema}
+    assert schema["event_entity"]["suggested_value"] == "event.porch_call_event"
+    assert schema["camera_entity"]["suggested_value"] == "camera.porch"
+    assert schema["open_door_entity"]["suggested_value"] == "button.porch_open_door"
+    assert schema["door_sensor_entity"]["suggested_value"] == "binary_sensor.porch_door_unlocked"
+
+
+async def test_nothing_is_suggested_without_a_wibox(hass: HomeAssistant) -> None:
+    hass.states.async_set("camera.a", "idle")
+    hass.states.async_set("camera.b", "idle")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    schema = {str(k): k.description for k in result["data_schema"].schema}
+    assert not (schema["event_entity"] or {}).get("suggested_value") and not (schema["camera_entity"] or {}).get("suggested_value")
 
 
 async def test_the_integration_keeps_a_read_only_system_user(hass: HomeAssistant, hass_storage) -> None:

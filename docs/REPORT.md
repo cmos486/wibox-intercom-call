@@ -1,7 +1,7 @@
 # Report v0.1.0
 
 What was built, what was tested and how, and what still needs your doorbell, your Home Assistant and your phone.
-Nothing was installed, restarted or changed on your production Home Assistant (ha.example.com).
+Nothing was installed, restarted or changed on the author's production Home Assistant.
 
 ## Phases
 
@@ -18,16 +18,17 @@ not compiling: build from ba39f4a or later.
 
 ## Tested (actually run)
 
-- **Integration, 36 pytest tests** (`pytest`, pytest-homeassistant-custom-component, a real Home Assistant core in
+- **Integration, 38 pytest tests** (`pytest`, pytest-homeassistant-custom-component, a real Home Assistant core in
   the test process): config flow and options; system user creation, reuse and removal; ring per mode (notify,
   open_app, both) and per phone (paired, not paired); ignoring stale, `unavailable`-restored and repeated `ringing`;
   snapshot retries and image entity fallback; the snapshot view refusing anonymous access; answered by `established`,
   by handset, by `door_opened`, by door sensor, by phone; missed by WiBox event and by timeout, with the right
   notifications/clears; app channel (button, answered, poll, webrtc, sealed snapshot, refusing replays, old messages,
   wrong keys); **the signed URL is accepted by a copy of AlexxIT's permission check with the system user, rejected
-  after expiry and with a changed entity**; pairing; quick options; services; Spanish texts.
-- **App unit tests, 26** (`./gradlew testDebugUnitTest`): sealed package format against Reocom's fixed vectors,
-  package parsing with `webrtc`, `wsUrl()`, pairing QR, ring history, signal level, updater versions.
+  after expiry and with a changed entity**; pairing; quick options; services; Spanish texts; config flow suggestions following the event entity's device
+  with renamed entities and a second camera, and no suggestion without a WiBox.
+- **App unit tests, 27** (`./gradlew testDebugUnitTest`): sealed package format against Reocom's fixed vectors,
+  package parsing with `webrtc`, `wsUrl()`, pairing QR, ring history, signal level, updater versions and picking the newest non-draft release from GitHub's list.
 - **Signalling against a real go2rtc 1.11** (local binary, test stream: H.264 test pattern + PCMA tone), with
   `scripts/signalling_check.py` (aiortc, same offer shapes and messages as the app): full call, without mic, video
   only. All three connected in under 0.3 s and received video and audio.
@@ -53,7 +54,7 @@ not compiling: build from ba39f4a or later.
 - **Your Home Assistant**: AlexxIT WebRTC proxying the signed URL (only tested against a copy of its permission check),
   your reverse proxy passing the WebSocket, `command_activity` and notifications from the Companion, the external URL
   from home (NAT loopback).
-- **Your phone (your phone)**: lock screen behaviour, alarm stream ring with Do Not Disturb, Motorola battery
+- **A real phone**: lock screen behaviour, alarm stream ring with Do Not Disturb, vendor battery
   optimisation killing the Companion, real microphone and hardware AEC, Wi-Fi to mobile handover, the real overlay
   permission check against the Companion (on the emulator it said "not installed", which is right there).
 - **Media away from home**: go2rtc :8555 reachable from outside with STUN only. If your mobile carrier does
@@ -64,22 +65,24 @@ not compiling: build from ba39f4a or later.
 
 1. Home Assistant: copy `custom_components/wibox_intercom_call` into `config/custom_components/` (or add the repo to
    HACS as a custom repository; it is private, so HACS needs a GitHub token), restart, *Add integration* -> WiBox Intercom
-   Call. Pick the event, camera, open door button, door sensor and `notify.mobile_app_my_phone`.
+   Call. Pick the event, camera, open door button, door sensor and your `notify.mobile_app_*` phone.
 2. Phone: install `wiboxcall-0.1.0.apk` from the release (allow unknown sources). Open it, *Pair this phone*.
 3. Home Assistant: integration -> *Configure* -> *Pair a phone*, scan the QR with the app.
 4. Companion app: allow *Display over other apps* (the app's settings card links there), and exclude the Companion
    from battery optimisation.
 5. *Configure* -> *Test ring*.
 
-The integration needs AlexxIT WebRTC >= 3.7 (already there, used by the card) and go2rtc with the camera stream and
-`webrtc.candidates` set to your public address (already there).
+The integration needs AlexxIT WebRTC >= 3.7  and go2rtc with the camera stream and
+`webrtc.candidates` set to your public address.
 
 ## Doubts and decisions to review
 
-- **APK signing**: the v0.1.0 APK is a debug build signed with a CI or local debug key. A later APK signed with
-  another key will not install over it (uninstall first, then pair again). If you want updates, create a release
-  keystore and add `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD` as repo secrets.
-- **External URL only**: if `ha.example.com` does not resolve or loop back at home, I need to send the internal URL
+- **APK signing**: APKs are signed with a release key made for this project (certificate `CN=WiBox Call`, SHA-256
+  `6ae13df2...33d3d3`). The keystore and its passwords are **only** in `~/.android/wiboxcall-release.jks` and
+  `~/.android/wiboxcall-release.txt` on the build Mac (and as the `SIGNING_*` repo secrets for CI). **Back them up
+  somewhere safe**: without them no future update installs over the current app. The first v0.1.0 APK (debug key, now
+  deleted) does not update to this one: uninstall it first.
+- **External URL only**: if the external address does not resolve or loop back at home, I need to send the internal URL
   too.
 - **Video-only while ringing**: answering costs about a second of reconnection (2 s on the emulator). The
   alternative is one session with audio from the start, at the cost of the ring being ducked and the mic indicator.
@@ -89,3 +92,22 @@ The integration needs AlexxIT WebRTC >= 3.7 (already there, used by the card) an
   users"; it is removed with the last intercom.
 - **Updater** disabled while the repo is private.
 - Frigate links in the history are kept from Reocom (off unless configured).
+
+## Making the repository public
+
+Done after this review (see DECISIONS, "Public repository, history rewritten first"):
+
+- Searched the whole history (`git log -p`) and the tree for the HA host, LAN addresses, tokens and keys, personal
+  emails, phone names and the author's entity ids. Found in **commits made since the fork** (tests, report, decisions):
+  the Home Assistant host name, the phone's notify service and the WiBox entity ids of the author's house. No tokens,
+  keys or LAN addresses of the author's network were ever committed (the test vectors use 192.0.2.x documentation
+  addresses; upstream Reocom only has its example 192.168.1.20).
+- **The history was rewritten** with `git filter-repo --replace-text` (host -> `ha.example.com`, phone ->
+  `mobile_app_my_phone`, entity ids -> `*.my_intercom*`), then `main` and `v0.1.0` were force-pushed. Commit hashes
+  in the Phases table above are the rewritten ones. The first v0.1.0 pre-release (built from the old commits, debug
+  key) was deleted and published again from the rewritten tag, signed with the release key.
+- Entity ids are no longer assumed anywhere (the camera was suggested by a `wifi_intercom` name match): suggestions
+  now follow the event entity's device.
+- The updater is on and reads this repo's public releases.
+- GitHub may keep unreferenced old commits reachable by hash for a while after a force-push; they contained no
+  secrets, only the names above.

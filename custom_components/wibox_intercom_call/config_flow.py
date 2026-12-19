@@ -7,7 +7,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
-from homeassistant.helpers import selector
+from homeassistant.helpers import entity_registry as er, selector
 
 from .const import (
     CONF_CAMERA,
@@ -49,10 +49,25 @@ def entity(domain: str) -> selector.EntitySelector:
     return selector.EntitySelector(selector.EntitySelectorConfig(domain=domain))
 
 
-def guess(hass, domain: str, suffix: str) -> str | None:
-    """The WiBox entity of this kind, when there is exactly one (MQTT discovery names them all alike)."""
-    found = [s.entity_id for s in hass.states.async_all(domain) if s.entity_id.endswith(suffix) or suffix in s.entity_id]
+def guess(hass, domain: str, suffix: str, device_id: str | None = None) -> str | None:
+    """A suggestion only, never a default the user cannot see: the entity of this kind on the same device as the
+    intercom's event entity (wibox-media firmware over MQTT discovery), else the only one whose id ends like the
+    firmware's (`_call_event`, `_open_door`, `_door_unlocked`), else nothing."""
+    if device_id:
+        on_device = sorted(e.entity_id for e in er.async_get(hass).entities.values() if e.device_id == device_id and e.domain == domain)
+        if suffix:
+            on_device = [e for e in on_device if e.endswith(suffix)] or on_device
+        if len(on_device) == 1:
+            return on_device[0]
+    found = [s.entity_id for s in hass.states.async_all(domain) if suffix and s.entity_id.endswith(suffix)]
+    if not found and not suffix:
+        found = [s.entity_id for s in hass.states.async_all(domain)]
     return found[0] if len(found) == 1 else None
+
+
+def device_of(hass, entity_id: str | None) -> str | None:
+    entry = er.async_get(hass).async_get(entity_id) if entity_id else None
+    return entry.device_id if entry else None
 
 
 class WiboxCallConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -75,12 +90,14 @@ class WiboxCallConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(title=data[CONF_NAME], data=data, options=options)
 
         hass = self.hass
+        event = guess(hass, "event", "_call_event")
+        device = device_of(hass, event)
         suggested = {
-            CONF_NAME: "Portero",
-            CONF_EVENT: guess(hass, "event", "_call_event"),
-            CONF_CAMERA: guess(hass, "camera", "wifi_intercom"),
-            CONF_OPEN_DOOR: guess(hass, "button", "_open_door"),
-            CONF_DOOR_SENSOR: guess(hass, "binary_sensor", "_door_unlocked"),
+            CONF_NAME: text(hass, "default_name"),
+            CONF_EVENT: event,
+            CONF_CAMERA: guess(hass, "camera", "", device),
+            CONF_OPEN_DOOR: guess(hass, "button", "_open_door", device),
+            CONF_DOOR_SENSOR: guess(hass, "binary_sensor", "_door_unlocked", device),
             CONF_NOTIFY: phone_services(hass),
         }
         schema = vol.Schema(

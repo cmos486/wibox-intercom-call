@@ -42,32 +42,51 @@ ring timeout (60 s by default). When one phone answers the others stop ringing.
 
 ## Requirements
 
-- Home Assistant 2026.x with the Companion app on each Android phone (`notify.mobile_app_*`).
-- The WiBox entities from the wibox-media firmware (MQTT discovery): the call event entity, the camera, the open door
-  button and, optionally, the door unlocked sensor.
-- [WebRTC Camera](https://github.com/AlexxIT/WebRTC) (AlexxIT) v3.7 or newer, with go2rtc able to play the WiBox camera
-  entity, and go2rtc's WebRTC port (8555 TCP/UDP) reachable from the internet for calls away from home. This is the same
-  setup the wibox-intercom-video-card needs; if the card works remotely, this works remotely.
-- Home Assistant reachable from outside over HTTPS (reverse proxy or similar), with that address set as its external
-  URL (Settings > System > Network). The phones are given the external URL, so it must also work from home.
+- A Fermax WiBox running the [cmos486/wibox-media](https://github.com/cmos486/wibox-media) firmware, with its MQTT
+  entities in Home Assistant (call event, camera, open door button and, optionally, the door unlocked sensor) and its
+  RTSP stream **with the audio backchannel** enabled, so the phone's voice reaches the door. Without the backchannel
+  you still get the ring, video, door audio and the open door button, but the visitor will not hear you.
+- Home Assistant 2026.x with the [Companion app](https://companion.home-assistant.io/) on each Android phone
+  (`notify.mobile_app_*`).
+- [WebRTC Camera](https://github.com/AlexxIT/WebRTC) (AlexxIT) **v3.7 or newer**, with its go2rtc able to play the
+  WiBox camera entity (including the backchannel).
+- For calls **away from home**: go2rtc's WebRTC port **8555 (TCP and UDP) forwarded** to it and its public address
+  known to go2rtc, for example:
+
+  ```yaml
+  webrtc:
+    listen: ":8555"
+    candidates:
+      - stun:8555          # or your.public.host:8555
+  ```
+
+  and Home Assistant reachable over HTTPS from outside (reverse proxy, Nabu Casa or similar), with that address set as
+  its **external URL** (Settings > System > Network). The phones are given the external URL, so it must also work from
+  home (NAT loopback or split DNS). Media goes directly between the phone and go2rtc (STUN only, no TURN): a carrier
+  with symmetric NAT can block it. If the
+  [wibox-intercom-video-card](https://github.com/cmos486/wibox-intercom-video-card) works remotely, this does too.
+- Android 8 or newer (arm64 or armv7 phones).
 
 ## Install
 
 ### Integration (HACS custom repository)
 
 1. HACS > Integrations > menu > Custom repositories: add `https://github.com/cmos486/wibox-intercom-call`, category
-   Integration. (The repository is private: HACS needs a GitHub token with access to it, or copy
-   `custom_components/wibox_intercom_call` into your `config/custom_components/` by hand.)
+   Integration. (Or copy `custom_components/wibox_intercom_call` into your `config/custom_components/` by hand.)
 2. Install "WiBox Intercom Call" and restart Home Assistant.
 3. Settings > Devices & services > Add integration > WiBox Intercom Call. Pick the call event entity, the camera, the
-   open door button, the door sensor (optional) and the phones. An "Open door" quick option (hold to confirm) is added.
+   open door button, the door sensor (optional) and the phones. Nothing is hard-coded: when a wibox-media device is
+   found, its entities (those on the same device as the `*_call_event` entity) are only pre-filled as suggestions, and
+   any entity of the right kind can be chosen. An "Open door" quick option (hold to confirm) is added.
 
 The integration creates a system user "WiBox Intercom Call" (group read-only, never shown in the login screen) whose
 only use is signing the signalling addresses. It is removed with the last intercom.
 
 ### App
 
-1. Install the APK from the [releases](https://github.com/cmos486/wibox-intercom-call/releases) (pre-release).
+1. Install `wiboxcall-<version>.apk` from the [releases](https://github.com/cmos486/wibox-intercom-call/releases)
+   (allow installing from your browser or file manager). The app checks these releases for updates (Settings > About)
+   and offers the newer APK; every release is signed with the same key, so it installs over the old one.
 2. In Home Assistant: the integration > Configure > Pair a phone, choose the phone, and scan the QR code from the app
    (Settings > Pair this phone). Then choose "Open the app on the phone with the intercoms".
 3. Configure > Send a test ring.
@@ -79,6 +98,7 @@ only use is signing the signalling addresses. It is removed with the last interc
 | Display over other apps | **Home Assistant app** (Settings > Apps > Home Assistant > Display over other apps) | Lets the Companion app open the call screen by itself (`command_activity`). Without it only the notification arrives. The app shows whether it is granted in Settings. |
 | Notifications | WiBox Call and Home Assistant | Ring notification, missed call notification. |
 | Microphone | WiBox Call | Push-to-talk. Without it the call is listen-only. |
+| Install unknown apps | your browser / WiBox Call | Installing the APK and, later, its updates. |
 | Alarms in Do Not Disturb | System > Do Not Disturb > Alarms | The ring plays on the alarm stream; with "Ring during Do Not Disturb" on in the app it also rings in DND if alarms are allowed. |
 | Battery: unrestricted | Home Assistant app | So its push channel is not delayed. |
 

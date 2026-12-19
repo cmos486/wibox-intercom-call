@@ -33,9 +33,9 @@ from .snapshot import async_take, store_snapshot
 _LOGGER = logging.getLogger(__name__)
 
 TEXTS = {
-    "en": {"ring": "Someone is at the door", "unpaired": "Someone is at the door. Pair this phone with WiBox Call to answer.", "answer": "Answer", "missed": "Missed call", "add": "Tap to add your intercoms to this phone.", "add_button": "Add intercoms", "open": "Open door"},
-    "es": {"ring": "Llaman a la puerta", "unpaired": "Llaman a la puerta. Empareja este m\u00f3vil con WiBox Call para contestar.", "answer": "Contestar", "missed": "Llamada perdida", "add": "Toca para a\u00f1adir tus porteros a este m\u00f3vil.", "add_button": "A\u00f1adir porteros", "open": "Abrir puerta"},
-    "ca": {"ring": "Truquen a la porta", "unpaired": "Truquen a la porta. Aparella aquest m\u00f2bil amb WiBox Call per respondre.", "answer": "Respondre", "missed": "Trucada perduda", "add": "Toca per afegir els teus porters a aquest m\u00f2bil.", "add_button": "Afegeix porters", "open": "Obrir porta"},
+    "en": {"ring": "Someone is at the door", "unpaired": "Someone is at the door. Pair this phone with WiBox Call to answer.", "answer": "Answer", "missed": "Missed call", "add": "Tap to add your intercoms to this phone.", "add_button": "Add intercoms", "open": "Open door", "default_name": "Front door"},
+    "es": {"ring": "Llaman a la puerta", "unpaired": "Llaman a la puerta. Empareja este m\u00f3vil con WiBox Call para contestar.", "answer": "Contestar", "missed": "Llamada perdida", "add": "Toca para a\u00f1adir tus porteros a este m\u00f3vil.", "add_button": "A\u00f1adir porteros", "open": "Abrir puerta", "default_name": "Portero"},
+    "ca": {"ring": "Truquen a la porta", "unpaired": "Truquen a la porta. Aparella aquest m\u00f2bil amb WiBox Call per respondre.", "answer": "Respondre", "missed": "Trucada perduda", "add": "Toca per afegir els teus porters a aquest m\u00f2bil.", "add_button": "Afegeix porters", "open": "Obrir porta", "default_name": "Porter"},
 }
 
 

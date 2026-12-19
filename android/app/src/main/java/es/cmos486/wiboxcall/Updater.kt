@@ -4,18 +4,20 @@ import android.content.Context
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Updates come from the project's GitHub releases, not from an app store: the app asks GitHub for the latest release,
+ * Updates come from the project's public GitHub releases, not from an app store: the app asks GitHub for the newest
+ * release (pre-releases included, as every release so far is one),
  * compares its version, and can download the APK for the system installer. Android only installs an update that is signed
  * with the same key as the installed app, so a swapped file cannot replace it.
  */
 object Updater {
-    /** Off while the repository is private: GitHub answers 404 to an anonymous client, so there is nothing to check. */
-    const val ENABLED = false
+    const val ENABLED = true
     const val REPO_URL = "https://github.com/cmos486/wibox-intercom-call"
-    const val LATEST_RELEASE_API = "https://api.github.com/repos/cmos486/wibox-intercom-call/releases/latest"
+    /** The list, not /releases/latest: that one skips pre-releases. */
+    const val RELEASES_API = "https://api.github.com/repos/cmos486/wibox-intercom-call/releases?per_page=10"
     private const val DOWNLOAD_PREFIX = "$REPO_URL/releases/download/"
 
     class Release(val version: String, val notes: String, val apkUrl: String?, val pageUrl: String)
@@ -58,10 +60,23 @@ object Updater {
         return Release(version, root.optString("body").trim(), apk, root.optString("html_url", "$REPO_URL/releases"))
     }
 
+    /** The newest published release (drafts skipped) with a usable version, from GitHub's release list. */
+    fun parseList(json: String): Release? {
+        val list = JSONArray(json)
+        var best: Release? = null
+        for (i in 0 until list.length()) {
+            val item = list.getJSONObject(i)
+            if (item.optBoolean("draft")) continue
+            val release = parse(item.toString()) ?: continue
+            if (best == null || isNewer(release.version, best.version)) best = release
+        }
+        return best
+    }
+
     /** Blocking: call from a thread. */
     fun check(currentVersion: String): Result {
         return try {
-            val connection = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
+            val connection = (URL(RELEASES_API).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8000
                 readTimeout = 8000
                 setRequestProperty("Accept", "application/vnd.github+json")
@@ -70,7 +85,7 @@ object Updater {
             try {
                 when (val code = connection.responseCode) {
                     200 -> {
-                        val release = parse(connection.inputStream.bufferedReader().readText()) ?: return Result.NoReleases
+                        val release = parseList(connection.inputStream.bufferedReader().readText()) ?: return Result.NoReleases
                         if (isNewer(release.version, currentVersion)) Result.Newer(release) else Result.UpToDate(currentVersion)
                     }
                     404 -> Result.NoReleases  // no release yet

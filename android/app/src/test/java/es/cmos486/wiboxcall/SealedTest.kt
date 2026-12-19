@@ -63,11 +63,11 @@ class SealedTest {
     /** The package as the integration's ring.build_package writes it. */
     private val pkg = """{"v":1,"doorbell":"x","name":"Portero","issued":1797700000,"ring":true,"ringId":"call-42",
         "webrtc":{"ws":"/api/webrtc/ws?entity=camera.my_intercom&authSig=abc.def.ghi","exp":1797700300,"ice":["stun:stun.cloudflare.com:3478"]},
-        "buttons":[{"id":1,"label":"Abrir puerta","icon":"door","hold":true}],"ha":"https://iot.example.org","app":"hook","frigate":null}"""
+        "buttons":[{"id":1,"label":"Abrir puerta","icon":"door","hold":true}],"ha":"https://ha.example.com","app":"hook","frigate":null}"""
 
     @Test fun readsTheIntercomFromAnOpenedPackage() {
         val config = CameraConfig.fromPackageJson(pkg.toByteArray())
-        assertEquals(listOf("x", "Portero", true, 1797700000L, "call-42", "https://iot.example.org", "hook"), listOf(config.id, config.name, config.ring, config.issued, config.ringId, config.ha, config.app))
+        assertEquals(listOf("x", "Portero", true, 1797700000L, "call-42", "https://ha.example.com", "hook"), listOf(config.id, config.name, config.ring, config.issued, config.ringId, config.ha, config.app))
         assertEquals(WebRtcConfig("/api/webrtc/ws?entity=camera.my_intercom&authSig=abc.def.ghi", 1797700300L, listOf("stun:stun.cloudflare.com:3478")), config.webrtc)
         assertEquals(listOf(QuickOption(1, "Abrir puerta", "door", true)), config.quick)
         assertEquals("", config.frigateUrl)
@@ -75,12 +75,12 @@ class SealedTest {
 
     @Test fun theSignallingAddressFollowsTheHomeAssistantAddress() {
         val config = CameraConfig.fromPackageJson(pkg.toByteArray())
-        assertEquals("wss://iot.example.org/api/webrtc/ws?entity=camera.my_intercom&authSig=abc.def.ghi", config.wsUrl())
+        assertEquals("wss://ha.example.com/api/webrtc/ws?entity=camera.my_intercom&authSig=abc.def.ghi", config.wsUrl())
         assertEquals("ws://192.0.2.5:8123/api/webrtc/ws?entity=camera.my_intercom&authSig=abc.def.ghi", config.copy(ha = "http://192.0.2.5:8123/").wsUrl())
         assertEquals(null, config.copy(ha = "").wsUrl())
         assertEquals(null, config.copy(webrtc = null).wsUrl())
         // A renewed address replaces the one from the package.
-        assertEquals("wss://iot.example.org/new", config.wsUrl(WebRtcConfig("/new", 0, emptyList())))
+        assertEquals("wss://ha.example.com/new", config.wsUrl(WebRtcConfig("/new", 0, emptyList())))
     }
 
     @Test fun anOlderPackageWithoutWebRtcStillOpens() {
