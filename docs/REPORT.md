@@ -358,3 +358,20 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
     the configuring page does not move. The backchannel canary still passes (2.05 s received for a 2.12 s message,
     20 s file cut at 14.98 s).
 - **Not tested**: with real Piper and the real intercom (how the slower, normalised voice sounds at the door).
+
+## v0.3.5: hold to confirm explains itself
+
+- Buttons that need a hold (fixed "Open door", message + open the door, actions marked hold) show "Hold" under the
+  name. A short tap: short vibration, "Hold to open" (or "Hold to confirm") in amber on the button for 2 s, the fill
+  runs back. A full hold: confirmation vibration, "Opening..." while Home Assistant is asked, then "Done" with a tick.
+- Hold time 1 s by default (was 0.7 s), 0.5-2 s in the app's Settings, "Hold to confirm".
+- **Tested**:
+  - 48 app unit tests (new HoldTime: default 1 s, clamp to 0.5-2 s on 0.1 s steps, a tap shorter than the hold is
+    not a confirmation, unwind time, slider steps);
+  - on the emulator with a fake Home Assistant (no WiBox, no real HA, no phone): the hint under "Open door"; a tap
+    showed "Manten pulsado para abrir" and sent nothing; a 1.4 s hold at 1 s sent one open_door, the button showed
+    "Abriendo..." then "Hecho" with a tick; with 2.0 s set, 1.4 s sent nothing and 2.4 s opened; with 0.5 s set
+    and back to the screen without reopening it, 0.8 s opened. That last case first failed (the time was read when
+    the button was built) and was fixed to read it at each press.
+- **Not tested**: on a real phone (how the vibrations feel), the message + open the door button on screen (same
+  code path as the fixed button, not in the fake config).

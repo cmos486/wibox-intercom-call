@@ -61,6 +61,29 @@ class SettingsActivity : Activity() {
                 addView(group)
                 addView(Ui.text(this@SettingsActivity, getString(R.string.open_help), 13f, Ui.MUTED).apply { setPadding(dp(6), dp(2), 0, 0) })
             })
+            addView(Ui.text(this@SettingsActivity, getString(R.string.hold_section), 14f, Ui.MUTED, bold = true).apply { setPadding(dp(4), dp(24), 0, dp(8)) })
+            addView(Ui.card(this@SettingsActivity) {
+                val value = Ui.text(this@SettingsActivity, "", 16f, Ui.TEXT)
+                fun show(seconds: Float) { value.text = getString(R.string.hold_seconds, String.format(java.util.Locale.getDefault(), "%.1f", seconds)) }
+                show(OpenSettings(this@SettingsActivity).holdSeconds)
+                addView(value)
+                addView(android.widget.SeekBar(this@SettingsActivity).apply {
+                    max = HoldTime.STEPS
+                    progress = HoldTime.toStep(OpenSettings(this@SettingsActivity).holdSeconds)
+                    progressTintList = android.content.res.ColorStateList.valueOf(Ui.PRIMARY)
+                    thumbTintList = android.content.res.ColorStateList.valueOf(Ui.PRIMARY)
+                    setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(bar: android.widget.SeekBar, step: Int, fromUser: Boolean) {
+                            val seconds = HoldTime.fromStep(step)
+                            show(seconds)
+                            if (fromUser) OpenSettings(this@SettingsActivity).holdSeconds = seconds
+                        }
+                        override fun onStartTrackingTouch(bar: android.widget.SeekBar) {}
+                        override fun onStopTrackingTouch(bar: android.widget.SeekBar) {}
+                    })
+                }, Ui.lp(context = this@SettingsActivity, top = 6))
+                addView(Ui.text(this@SettingsActivity, getString(R.string.hold_help), 13f, Ui.MUTED).apply { setPadding(dp(6), dp(2), 0, 0) })
+            })
             addView(Ui.text(this@SettingsActivity, getString(R.string.talk_section), 14f, Ui.MUTED, bold = true).apply { setPadding(dp(4), dp(24), 0, dp(8)) })
             addView(Ui.card(this@SettingsActivity) {
                 addView(android.widget.CheckBox(this@SettingsActivity).apply {

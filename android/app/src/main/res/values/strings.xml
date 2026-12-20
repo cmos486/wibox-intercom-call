@@ -150,4 +150,12 @@
     <string name="open_direct">Direct call</string>
     <string name="open_messages">Messages screen (no video)</string>
     <string name="open_help">Opened by hand (not by a ring): straight into the call with video and audio, or a screen with Open door and the message buttons where nothing streams (a message holds the intercom\'s bus only while it plays).</string>
+    <string name="hold_to_open">Hold to open</string>
+    <string name="hold_to_confirm">Hold to confirm</string>
+    <string name="opening">Opening\u2026</string>
+    <string name="done_ok">Done</string>
+    <string name="hold_section">Hold to confirm</string>
+    <string name="hold_seconds">Hold time: %1$s s</string>
+    <string name="hold_help">How long to hold the buttons that open the door or confirm a shortcut. A short tap only shows a hint.</string>
+    <string name="hold_hint">Hold</string>
 </resources>

@@ -149,4 +149,12 @@
     <string name="open_direct">Trucada directa</string>
     <string name="open_messages">Pantalla de missatges (sense v\u00eddeo)</string>
     <string name="open_help">En obrir-la a m\u00e0 (no per un timbre): directa a la trucada amb v\u00eddeo i \u00e0udio, o una pantalla amb Obrir porta i els botons de missatge sense v\u00eddeo (un missatge nom\u00e9s ocupa el bus del porter mentre sona).</string>
+    <string name="hold_to_open">Mant\u00e9n premut per obrir</string>
+    <string name="hold_to_confirm">Mant\u00e9n premut per confirmar</string>
+    <string name="opening">Obrint\u2026</string>
+    <string name="done_ok">Fet</string>
+    <string name="hold_section">Botons de mantenir premut</string>
+    <string name="hold_seconds">Mantenir: %1$s s</string>
+    <string name="hold_help">Quant cal mantenir premuts els botons que obren la porta o confirmen una drecera. Un toc curt nom\u00e9s mostra un av\u00eds.</string>
+    <string name="hold_hint">Mant\u00e9n premut</string>
 </resources>

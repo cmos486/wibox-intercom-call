@@ -149,4 +149,12 @@
     <string name="open_direct">Llamada directa</string>
     <string name="open_messages">Pantalla de mensajes (sin v\u00eddeo)</string>
     <string name="open_help">Al abrirla a mano (no por un timbrazo): directa a la llamada con v\u00eddeo y audio, o una pantalla con Abrir puerta y los botones de mensaje sin v\u00eddeo (un mensaje solo ocupa el bus del portero mientras suena).</string>
+    <string name="hold_to_open">Mant\u00e9n pulsado para abrir</string>
+    <string name="hold_to_confirm">Mant\u00e9n pulsado para confirmar</string>
+    <string name="opening">Abriendo\u2026</string>
+    <string name="done_ok">Hecho</string>
+    <string name="hold_section">Botones de mantener pulsado</string>
+    <string name="hold_seconds">Mantener: %1$s s</string>
+    <string name="hold_help">Cu\u00e1nto hay que mantener pulsados los botones que abren la puerta o confirman un atajo. Un toque corto solo muestra un aviso.</string>
+    <string name="hold_hint">Mant\u00e9n pulsado</string>
 </resources>

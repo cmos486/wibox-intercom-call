@@ -23,6 +23,10 @@ class QuickChip(context: Context, private val option: QuickOption, private val h
     private var progress = 0f
     private var holding: ValueAnimator? = null
     private var restore: Runnable? = null
+    private var unhint: Runnable? = null
+    private val hint = TextView(context)
+    private var holdMillis = HoldTime.DEFAULT_MILLIS
+    private var downAt = 0L
 
     init {
         orientation = if (horizontal) HORIZONTAL else VERTICAL
@@ -42,8 +46,18 @@ class QuickChip(context: Context, private val option: QuickOption, private val h
             if (option.message && option.door) addView(ImageView(context).apply { setImageResource(R.drawable.ic_q_door) }, LayoutParams((22 * d).toInt(), (22 * d).toInt()).apply { marginStart = (4 * d).toInt() })
         }
         addView(icons, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-        addView(label, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { if (horizontal) marginStart = (16 * d).toInt() else topMargin = (6 * d).toInt() })
-        contentDescription = option.label
+        // Hold buttons say so under the name, all the time: a plain tap does nothing else.
+        hint.apply {
+            text = context.getString(R.string.hold_hint); textSize = if (horizontal) 12f else 10.5f; setTextColor(Ui.MUTED)
+            gravity = label.gravity; maxLines = 2; visibility = if (option.hold) VISIBLE else GONE
+        }
+        val texts = LinearLayout(context).apply {
+            orientation = VERTICAL; gravity = if (horizontal) Gravity.START else Gravity.CENTER_HORIZONTAL
+            addView(label, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            addView(hint, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = (2 * d).toInt() })
+        }
+        addView(texts, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { if (horizontal) marginStart = (16 * d).toInt() else topMargin = (6 * d).toInt() })
+        contentDescription = if (option.hold) "${option.label}. ${context.getString(R.string.hold_hint)}" else option.label
         if (!option.hold) setOnClickListener { onPress(this) }
     }
 
@@ -63,12 +77,21 @@ class QuickChip(context: Context, private val option: QuickOption, private val h
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                holding = ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = HOLD_MILLIS
+                downAt = event.eventTime
+                if (progress == 0f) holdMillis = HoldTime.millis(OpenSettings(context).holdSeconds)  // read now: settings may have changed since this view was built
+                holding?.cancel()
+                holding = ValueAnimator.ofFloat(progress, 1f).apply {
+                    duration = (holdMillis * (1f - progress)).toLong().coerceAtLeast(1)
+                    interpolator = android.view.animation.LinearInterpolator()
                     addUpdateListener { progress = it.animatedValue as Float; invalidate() }
                     addListener(object : android.animation.AnimatorListenerAdapter() {
+                        private var cancelled = false
+                        override fun onAnimationCancel(animation: android.animation.Animator) { cancelled = true }
                         override fun onAnimationEnd(animation: android.animation.Animator) {
-                            if (progress >= 1f) { performHapticFeedback(HapticFeedbackConstants.CONFIRM); progress = 0f; invalidate(); onPress(this@QuickChip) }
+                            if (cancelled || progress < 1f) return
+                            holding = null
+                            confirmBuzz()
+                            progress = 0f; invalidate(); onPress(this@QuickChip)
                         }
                     })
                     start()
@@ -76,25 +99,68 @@ class QuickChip(context: Context, private val option: QuickOption, private val h
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (progress < 1f) { holding?.cancel(); holding = null; progress = 0f; invalidate() }
+                if (progress < 1f && holding != null) {
+                    holding?.cancel(); holding = null
+                    if (event.actionMasked == MotionEvent.ACTION_UP && !HoldTime.confirmed(event.eventTime - downAt, holdMillis)) explain()
+                    unwind()
+                }
                 return true
             }
         }
         return true
     }
 
+    /** A short tap: a short buzz, the instruction in the button for a moment, and the fill runs back. */
+    private fun explain() {
+        buzz(longArrayOf(0, 30, 60, 30))
+        hint.text = context.getString(if (option.door || option.message) R.string.hold_to_open else R.string.hold_to_confirm)
+        hint.setTextColor(Ui.AMBER)
+        announceForAccessibility(hint.text)
+        unhint?.let { removeCallbacks(it) }
+        unhint = Runnable { hint.text = context.getString(R.string.hold_hint); hint.setTextColor(Ui.MUTED) }.also { postDelayed(it, 2200) }
+    }
+
+    private fun unwind() {
+        val from = progress
+        holding = null
+        ValueAnimator.ofFloat(from, 0f).apply {
+            duration = HoldTime.unwindMillis(from)
+            addUpdateListener { if (holding == null) { progress = it.animatedValue as Float; invalidate() } }
+            start()
+        }
+    }
+
+    private fun confirmBuzz() {
+        performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        buzz(longArrayOf(0, 60, 80, 120))
+    }
+
+    /** Haptics can be off system-wide for view feedback; a vibration pattern still tells the finger. */
+    private fun buzz(pattern: LongArray) {
+        try {
+            val v = if (android.os.Build.VERSION.SDK_INT >= 31) (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
+                    else @Suppress("DEPRECATION") (context.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator)
+            if (v.hasVibrator()) v.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+        } catch (_: Exception) {}
+    }
+
     /** While Home Assistant is being asked. */
-    fun busy() { isEnabled = false; alpha = 0.6f; label.text = "\u2026" }
+    fun busy() {
+        isEnabled = false; alpha = 0.6f
+        label.text = if (option.door) context.getString(R.string.opening) else "\u2026"
+        if (option.hold) hint.visibility = GONE
+    }
 
     /** The answer: a tick for a moment, or back to normal. */
     fun done(ok: Boolean) {
         alpha = 1f
-        label.text = option.label
+        label.text = if (ok && option.hold) context.getString(R.string.done_ok) else option.label
+        if (option.hold) hint.visibility = VISIBLE
         if (ok) {
             icon.setImageResource(R.drawable.ic_check)
             icon.imageTintList = android.content.res.ColorStateList.valueOf(Ui.GREEN)
             restore?.let { removeCallbacks(it) }
-            restore = Runnable { setIcon(); icon.imageTintList = null }.also { postDelayed(it, 1400) }
+            restore = Runnable { setIcon(); icon.imageTintList = null; label.text = option.label }.also { postDelayed(it, 1400) }
         }
         isEnabled = true
     }
@@ -105,7 +171,6 @@ class QuickChip(context: Context, private val option: QuickOption, private val h
         icon.setImageResource(if (id != 0) id else R.drawable.ic_q_bell)
     }
 
-    private companion object { const val HOLD_MILLIS = 700L }
 }
 
 /** Up to four shortcuts side by side (or one under another). */

@@ -231,6 +231,11 @@ A message option speaks the message and, with **Message + open the door**, opens
 ended, after **Wait before opening** (default 1 s, 0-5 s: the lock's noise would otherwise cover the end of the
 message). Options that open the door always need hold to confirm.
 
+**Hold to confirm** (the fixed "Open door" button, options that open the door and actions marked so): the button
+says "Hold" under its name. Holding fills it; when full (1 s by default, 0.5-2 s in the app's Settings, "Hold to
+confirm") the phone vibrates, the button shows "Opening..." and then "Done". A short tap does nothing but explain:
+a short vibration, "Hold to open" on the button for a moment and the fill running back.
+
 **Opening the app by hand** (not from a ring) goes straight into the call (video and audio), with the fixed
 "Open door" button and the quick options (messages, message + open the door, actions). In the app's Settings, "When
 the app is opened" can be changed to **Messages screen (no video)**: "Open door", the message buttons and "View and

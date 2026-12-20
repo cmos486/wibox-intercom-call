@@ -724,7 +724,7 @@ class CallActivity : Activity() {
     /** The fixed "Open door" button: big, hold to confirm, not one of the quick options. Null when the intercom has no door button. */
     private fun doorChip(config: CameraConfig): QuickChip? {
         if (!config.openDoor) return null
-        return QuickChip(this, QuickOption(0, getString(R.string.open_door), "door", hold = true), horizontal = true) { chip -> pressDoor(config, chip) }.apply {
+        return QuickChip(this, QuickOption(0, getString(R.string.open_door), "door", hold = true, door = true), horizontal = true) { chip -> pressDoor(config, chip) }.apply {
             background = Ui.surface(this@CallActivity, 0xFF173A2A.toInt(), 18, Ui.GREEN)
         }
     }

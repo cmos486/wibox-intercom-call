@@ -424,3 +424,13 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   A-law. Alternatives: loudnorm (two passes for accuracy, resamples to 192 kHz) or alimiter (peak not exact). Reason:
   an exact peak without clipping, simple to test. The engine's own speed option is preferred when it exists.
 - **Repeat** skipped (said once) when twice would not fit in 15 s, rather than cutting the second one.
+
+## Hold to confirm hints (v0.3.5)
+
+- **Short tap feedback** in the button itself (the hint line turns amber, "Hold to open"), with a short double
+  vibration and the fill running back. Alternative: a snackbar (the ring overlay and call screen have no snackbar
+  place, and it would cover the buttons). Reason: the explanation appears where the finger is.
+- **Hold time** 1 s by default, 0.5-2 s by 0.1 s in the app's Settings (a slider), read at each press so a change
+  applies without reopening the screen. Alternative: a fixed time (it was 0.7 s). Reason: asked for.
+- **Vibration** through the Vibrator service as well as view haptics, since view haptics can be off system-wide.
+- Only the app changes; the integration keeps its version number moving with the release (0.3.5) for one tag.
