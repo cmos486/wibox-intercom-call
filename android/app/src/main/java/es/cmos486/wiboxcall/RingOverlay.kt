@@ -61,6 +61,14 @@ class RingOverlay(context: Context) : FrameLayout(context) {
     private val logo = ImageView(context)
     private val name = Ui.text(context, "", 30f, bold = true)
     private val subtitle = Ui.text(context, context.getString(R.string.ring_subtitle), 17f, Ui.MUTED)
+    /** Who is at the door, as Home Assistant described it (set_description); hidden until a description arrives. */
+    private val description = Ui.text(context, "", 16f).apply {
+        visibility = View.GONE
+        maxLines = 4
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        background = GradientDrawable().apply { cornerRadius = 14 * d; setColor(0x22FFFFFF) }
+        setPadding((14 * d).toInt(), (8 * d).toInt(), (14 * d).toInt(), (8 * d).toInt())
+    }
     private val slider = SlideToAnswer(context, context.getString(R.string.slide_to_answer))
     private val deny = DenyControl(context)
     /** The quick options card. It belongs on the top layer of the screen, above the live camera view, so the activity places it there. */
@@ -103,6 +111,7 @@ class RingOverlay(context: Context) : FrameLayout(context) {
             addView(logoBox, LinearLayout.LayoutParams((210 * d).toInt(), (210 * d).toInt()))
             addView(name.apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
             addView(subtitle.apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = (4 * d).toInt() })
+            addView(description.apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = (10 * d).toInt() })
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             addView(badgeBox, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = (16 * d).toInt(); bottomMargin = (16 * d).toInt() })
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
@@ -147,8 +156,15 @@ class RingOverlay(context: Context) : FrameLayout(context) {
         return android.graphics.drawable.LayerDrawable(arrayOf(disc, glyph)).apply { val o = -(16 * d).toInt(); setLayerInset(1, o, o, o, o) }
     }
 
+    /** Shows the ring's description under the name, as soon as it arrives; nothing else waits for it. */
+    fun setDescription(text: String) {
+        description.text = text
+        description.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
     fun begin(doorbell: String) {
         name.text = doorbell
+        setDescription("")
         slider.reset()
         deny.reset()
         popup.visibility = View.GONE

@@ -27,10 +27,19 @@ object QuickClient {
     /** This phone answered the ring: Home Assistant tells the other phones to stop. Blocking. */
     fun answered(config: CameraConfig): Result = send(config, "answered") { it.put("ring", config.ringId) }.first
 
-    /** The ring's state in Home Assistant: "ringing", "answered", "missed" or "unknown". Null when it could not be asked. Blocking. */
-    fun ringState(config: CameraConfig): String? {
+    /** What Home Assistant knows of a ring: its state, and the description sent for it (sealed for this phone), if any. */
+    class RingPoll(val state: String, val description: String?)
+
+    /** The ring's state in Home Assistant ("ringing", "answered", "missed" or "unknown") and its description. Null when it could not be asked. Blocking. */
+    fun ringState(config: CameraConfig): RingPoll? {
         val (result, body) = send(config, "poll", readSeconds = 5) { it.put("ring", config.ringId) }
-        return if (result is Result.Sent) runCatching { JSONObject(body).optString("state", "unknown") }.getOrNull() else null
+        if (result !is Result.Sent) return null
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        val description = json.optString("sealed").takeIf { it.isNotEmpty() }?.let { sealed ->
+            val key = KeyVault.get(config.phoneId) ?: return@let null
+            runCatching { JSONObject(String(Sealed.open(key, sealed), Charsets.UTF_8)).optString("desc").trim() }.getOrNull()
+        }?.takeIf { it.isNotEmpty() }
+        return RingPoll(json.optString("state", "unknown"), description)
     }
 
     /** Ask Home Assistant to have the Home Assistant app open this app's test screen (the automatic opening). Blocking. */

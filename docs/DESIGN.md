@@ -136,7 +136,7 @@ only when the socket opens. The user is created on the first setup and removed w
 
 The app posts sealed messages to a webhook whose id it gets in the package (`local_only = False`). Each carries the
 time and a random id: messages older than 2 minutes or seen in the last 10 are refused. Types: `button`, `answered`,
-`poll` (-> ring state), `webrtc` (-> sealed `{webrtc}`), `snapshot` (-> sealed base64 JPEG), `open_test` (Home
+`poll` (-> ring state, plus the description sealed as `{"desc": text}` once the ring has one), `webrtc` (-> sealed `{webrtc}`), `snapshot` (-> sealed base64 JPEG), `open_test` (Home
 Assistant sends that phone a `command_activity` for the app's `OpenTestActivity`, with a sealed probe
 `{"probe": true, "issued": t}`). Answers that carry anything for the phone are sealed with its key.
 
@@ -151,6 +151,50 @@ app: its app details on Android 11+ (there the overlay screen ignores `package:`
 seen on a real phone), `ACTION_MANAGE_OVERLAY_PERMISSION` with `package:` before. A Home Assistant without `open_test`
 (older integration, 404) is reported as "update the integration", and the last result is left as it was. The
 same test can be sent from Home Assistant: Configure > "Test the automatic opening on a phone".
+
+## Description of the visitor
+
+`set_description` stores the text on the ring Home Assistant keeps in memory (the one with that `call_id`, or the
+latest still active, 180 s). Nothing is pushed: the phones of the ring already ask `poll` every 2 s while it rings, and
+the answer now carries the description sealed with the asking phone's key. After the answer the app asks every 3 s
+until a description came, the call ended, or 170 s passed since the ring. So a description reaches exactly the phones
+that hold that ring (they know its id and have a key), never blocks the ring, and costs no new channel. A push
+(`command_activity` or a notification) was not used: it would reopen the screen or show a notification for a text.
+
+## Messages at the door (backchannel)
+
+How go2rtc plays audio to a camera, from its source (v1.11.0, `internal/streams/play.go`, `api.go`): `POST
+/api/streams?dst=<stream>&src=<source>` finds the stream `dst` by name and calls `Stream.Play(src)`. If one of the
+stream's producers is already running and can take audio (an RTSP session that set up the backchannel), the source is
+attached to it. Otherwise go2rtc opens a new connection to the stream's source, which for RTSP sends `Require:
+www.onvif.org/ver20/backchannel` in DESCRIBE, sets up only the camera's sendonly audio track, PLAYs, and writes the
+audio as interleaved RTP; when the source ends it stops that connection a second later. The source here is
+`ffmpeg:<address>#input=file#audio=pcma` (ffmpeg reads the file at its real speed, `-re`).
+
+AlexxIT/WebRTC names the go2rtc stream of a camera entity after the entity id (`ws_connect`: `name=<entity>`,
+`src=<stream source>`), so the integration first does `PATCH /api/streams?name=<entity>&src=<stream source>` (creates
+or keeps the stream, nothing written to go2rtc's config) and then the `POST`. A call that is on and a message share the
+same stream and RTSP session; without a call the message opens and closes its own.
+
+The audio is made in Home Assistant, not by go2rtc: text to speech through `tts.async_get_media_source_audio`, a file
+or address as it is, then Home Assistant's ffmpeg to `pcm_alaw`, 8000 Hz, mono, `-t 15`, WAV. The WAV is kept in
+memory under a random token and served at `/api/wibox_intercom_call/message/<token>.wav` without login (go2rtc has
+none) until 30 s after the message's end. The length limit is in the conversion, so no message can hold the bus longer
+than 15 s whatever the source. The action waits for the length of the message plus a second before it returns.
+
+Validated in CI (`ci/canary/backchannel_canary.py`) against the real go2rtc and a fake camera (`ci/canary/doorcam`)
+that offers a PCMA backchannel and records what it gets. Not validated: a WiBox (its ONVIF backchannel, whether the
+panel plays audio with no call active, and how the bus behaves), which needs the real intercom.
+
+## The last ring in Home Assistant
+
+`history.py` keeps one record per intercom (time, call id, result, phone, duration, description, photo time) in the
+store `wibox_intercom_call.history`, saved on every change, and the snapshot in
+`.storage/wibox_intercom_call.photo.<entry>.jpg`. The sensor and the image read it and update by a dispatcher signal.
+Results: a phone's `answered` message -> `answered_phone` with that phone; the WiBox `physical_handset_answered` ->
+`answered_handset`; `door_opened` or the door sensor -> `door_opened`; `established` (the WiBox says the call was
+taken, not by whom) -> `answered_phone` without a phone; timeout or the WiBox ending it unanswered -> `missed`. The
+first outcome wins. `duration` is set when the WiBox reports the end of an answered call (any of its end events).
 
 ## Formats
 

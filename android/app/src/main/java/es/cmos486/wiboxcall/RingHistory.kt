@@ -17,6 +17,7 @@ class RingHistory(private val dir: File) {
         val image: String?,           // the picture's file name in the folder
         val frigateUrl: String = "",
         val frigateCamera: String = "",
+        val description: String = "",  // what Home Assistant said about who is at the door (set_description), if anything
     )
 
     private val index get() = File(dir, "index.json")
@@ -28,7 +29,7 @@ class RingHistory(private val dir: File) {
             (0 until array.length()).map { i ->
                 val o = array.getJSONObject(i)
                 Entry(o.getLong("id"), o.getString("doorbell"), o.getString("name"), o.getString("outcome"), o.optString("image").ifEmpty { null },
-                    o.optString("frigateUrl"), o.optString("frigateCamera"))
+                    o.optString("frigateUrl"), o.optString("frigateCamera"), o.optString("description"))
             }.sortedByDescending { it.id }
         } catch (e: org.json.JSONException) {
             emptyList()
@@ -50,13 +51,18 @@ class RingHistory(private val dir: File) {
         save(list().map { if (it.id == id) copy(it, image = name) else it })
     }
 
+    @Synchronized fun setDescription(id: Long, description: String) {
+        save(list().map { if (it.id == id) copy(it, description = description) else it })
+    }
+
     fun imageFile(entry: Entry): File? = entry.image?.let { File(dir, it) }?.takeIf { it.exists() }
 
     @Synchronized fun clear() {
         dir.listFiles()?.forEach { it.delete() }
     }
 
-    private fun copy(e: Entry, outcome: String = e.outcome, image: String? = e.image) = Entry(e.id, e.doorbellId, e.doorbellName, outcome, image, e.frigateUrl, e.frigateCamera)
+    private fun copy(e: Entry, outcome: String = e.outcome, image: String? = e.image, description: String = e.description) =
+        Entry(e.id, e.doorbellId, e.doorbellName, outcome, image, e.frigateUrl, e.frigateCamera, description)
 
     private fun save(entries: List<Entry>) {
         dir.mkdirs()
@@ -67,7 +73,8 @@ class RingHistory(private val dir: File) {
         index.writeText(JSONArray().apply {
             kept.forEach {
                 put(JSONObject().put("id", it.id).put("doorbell", it.doorbellId).put("name", it.doorbellName).put("outcome", it.outcome)
-                    .put("image", it.image ?: "").put("frigateUrl", it.frigateUrl).put("frigateCamera", it.frigateCamera))
+                    .put("image", it.image ?: "").put("frigateUrl", it.frigateUrl).put("frigateCamera", it.frigateCamera)
+                    .put("description", it.description))
             }
         }.toString())
     }

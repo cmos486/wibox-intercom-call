@@ -53,6 +53,12 @@ directory at a pinned commit (see "Shared toolkit").
   3. It runs `scripts/signalling_check.py` on it (aiortc): the app's offer (mic sendonly, video recvonly, audio
      recvonly). It checks that the answer comes back, that the peer connection connects, and that video and audio
      frames arrive.
+- **Messages at the door** (`ci/canary/backchannel_canary.py`, v0.3.0): a fake intercom camera (`ci/canary/doorcam`,
+  service `doorcam`, `rtsp://doorcam:8554/door`) offers an ONVIF backchannel (PCMA, sendonly) and records what it
+  gets. Through the CI helper, the integration's own `play_message` code runs against the real go2rtc with an offline
+  text to speech (`wibox_canary` platform, a tone; no internet, not the demo integration). It checks that go2rtc asks
+  for the backchannel, that the audio arrives as PCMA for as long as the message lasts, that a 20 s file is cut at 15 s,
+  and that the RTSP session is closed within 6 s of the end.
 - **If it fails**:
   - The logs are uploaded as the `canary-logs` artifact: Home Assistant and go2rtc logs, the signalling log (signature
     masked), `versions.json` and `reason.txt`.
@@ -103,7 +109,8 @@ bump that commit in the card on purpose.
 
 ## What the canary does not cover
 
-- **The WiBox itself**: its ONVIF audio backchannel, the VDS bus line, `rtsp_intercom_line_max_seconds`, SIP. They
+- **The WiBox itself**: its ONVIF audio backchannel (the canary uses a fake camera that follows the ONVIF profile;
+  whether the WiBox panel plays a message without an active call is pending, docs/REPORT.md), the VDS bus line, `rtsp_intercom_line_max_seconds`, SIP. They
   cannot be emulated, and the real intercom is never used from CI: opening its RTSP stream takes the bus.
 - **The Android app's own WebRTC stack** (libwebrtc) and its screens. The canary speaks the same signalling and offer
   with aiortc; the app's unit tests run in `tests.yml`.
@@ -120,8 +127,9 @@ bump that commit in the card on purpose.
 
 ```sh
 WORK=$PWD/.canary EXTRA_COMPONENTS="custom_components/wibox_intercom_call ci/canary/wibox_canary" \
-  EXTRA_CONFIG="wibox_canary:" WEBRTC_VERSION=v3.7.1 bash ci/env/up.sh
+  EXTRA_CONFIG=$'wibox_canary:\ntts:\n  - platform: wibox_canary' WEBRTC_VERSION=v3.7.1 bash ci/env/up.sh
 python ci/canary/call_canary.py $PWD/.canary
+python ci/canary/backchannel_canary.py $PWD/.canary
 WORK=$PWD/.canary bash ci/env/down.sh
 ```
 

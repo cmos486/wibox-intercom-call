@@ -1,0 +1,203 @@
+"""Recorded messages through the intercom's loudspeaker: text to speech (or a sound file) sent to the door.
+
+How it reaches the door (go2rtc, the server AlexxIT/WebRTC uses):
+  1. The audio is made here: Home Assistant's text to speech, or the given file, converted with ffmpeg to PCMA (G.711
+     A-law) 8 kHz mono, cut at MAX_MESSAGE_SECONDS, as a WAV served once from a random address of this integration.
+  2. go2rtc gets the camera's stream under the name AlexxIT/WebRTC gives it (the camera's entity id), with the same
+     source: PATCH /api/streams?name=<entity>&src=<stream source> (nothing is written to go2rtc's config).
+  3. POST /api/streams?dst=<entity>&src=ffmpeg:<wav address>#input=file#audio=pcma: go2rtc plays it to the camera's
+     two-way audio. For an RTSP camera that is the ONVIF backchannel (the audio track the camera offers when asked with
+     "Require: www.onvif.org/ver20/backchannel"). When nobody is watching, go2rtc opens its own RTSP session for it and
+     closes it a second after the audio ends; when a call is on, the audio goes over the call's session.
+While it plays, the RTSP session holds the intercom's bus (the VDS line), like a call: hence the length limit.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import secrets
+import time
+
+from aiohttp import web
+from homeassistant.components import camera
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
+from homeassistant.helpers.network import NoURLAvailableError, get_url
+
+from .const import DEFAULT_GO2RTC, DOMAIN, MAX_MESSAGE_SECONDS
+
+_LOGGER = logging.getLogger(__name__)
+
+MESSAGE_PATH = "/api/wibox_intercom_call/message"
+WAV_HEADER = 44
+PCMA_BYTES_PER_SECOND = 8000
+KEEP_SECONDS = 30  # how long a message address answers after the message would have ended
+
+
+def go2rtc_url(hass: HomeAssistant) -> str:
+    """The go2rtc server AlexxIT/WebRTC uses: its configured address, or the one it runs itself on this host."""
+    value = hass.data.get("webrtc")
+    if isinstance(value, str) and value:
+        return value.rstrip("/")
+    return DEFAULT_GO2RTC
+
+
+def ffmpeg_binary(hass: HomeAssistant) -> str:
+    try:
+        from homeassistant.components.ffmpeg import get_ffmpeg_manager
+
+        return get_ffmpeg_manager(hass).binary
+    except Exception:  # noqa: BLE001 - the ffmpeg integration is not loaded: the binary on the path
+        return "ffmpeg"
+
+
+def wav_seconds(wav: bytes) -> float:
+    return max(0, len(wav) - WAV_HEADER) / PCMA_BYTES_PER_SECOND
+
+
+async def async_convert(hass: HomeAssistant, source: str | None, data: bytes | None = None, limit: int = MAX_MESSAGE_SECONDS) -> bytes:
+    """Any audio (a file, an address, or bytes) as a PCMA 8 kHz mono WAV of at most `limit` seconds."""
+    args = [ffmpeg_binary(hass), "-hide_banner", "-v", "error", "-i", source if source else "pipe:0",
+            "-t", str(limit), "-vn", "-ac", "1", "-ar", "8000", "-c:a", "pcm_alaw", "-f", "wav", "pipe:1"]
+    try:
+        proc = await asyncio.create_subprocess_exec(*args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    except OSError as err:
+        raise HomeAssistantError(f"ffmpeg could not be started: {err}") from err
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(data), timeout=60)
+    except TimeoutError as exc:
+        proc.kill()
+        raise HomeAssistantError("ffmpeg took too long to convert the message") from exc
+    if proc.returncode != 0 or len(out) <= WAV_HEADER:
+        raise HomeAssistantError(f"The message could not be converted: {err.decode(errors='replace').strip()[:300] or 'no audio'}")
+    return out
+
+
+async def async_tts_audio(hass: HomeAssistant, message: str, engine: str | None) -> bytes:
+    """The message spoken by Home Assistant's text to speech (the default engine unless one is given)."""
+    from homeassistant.components import tts
+
+    try:
+        media_id = tts.generate_media_source_id(hass, message, engine=engine)
+        _ext, data = await tts.async_get_media_source_audio(hass, media_id)
+    except HomeAssistantError:
+        raise
+    except Exception as err:  # noqa: BLE001
+        raise HomeAssistantError(f"Text to speech failed: {err}") from err
+    return data
+
+
+async def async_media_audio(hass: HomeAssistant, media: str) -> tuple[str | None, bytes | None]:
+    """A sound file: a media-source id, an http(s) address, or a path Home Assistant may read."""
+    if media.startswith("media-source://"):
+        from homeassistant.components import media_source
+        from homeassistant.components.media_player.browse_media import async_process_play_media_url
+
+        if media.startswith("media-source://tts/"):
+            from homeassistant.components import tts
+
+            return None, (await tts.async_get_media_source_audio(hass, media))[1]
+        resolved = await media_source.async_resolve_media(hass, media, None)
+        media = async_process_play_media_url(hass, resolved.url)
+    if media.startswith(("http://", "https://")):
+        session = async_get_clientsession(hass)
+        async with session.get(media, timeout=30) as response:
+            if response.status != 200:
+                raise HomeAssistantError(f"The sound file could not be fetched (HTTP {response.status})")
+            return None, await response.read()
+    if not hass.config.is_allowed_path(media) or not await hass.async_add_executor_job(os.path.isfile, media):
+        raise ServiceValidationError(f"{media} is not a file Home Assistant may read (allowlist_external_dirs)")
+    return media, None
+
+
+class MessageView(HomeAssistantView):
+    """GET /api/wibox_intercom_call/message/<random>.wav: a message for go2rtc, for a short while only.
+
+    No login: go2rtc has none. The address is random (192 bits), lives only while the message plays, and gives only
+    that audio.
+    """
+
+    url = MESSAGE_PATH + "/{token}"
+    name = "api:wibox_intercom_call:message"
+    requires_auth = False
+
+    async def get(self, request: web.Request, token: str) -> web.Response:
+        messages = request.app[KEY_HASS].data.get(DOMAIN, {}).get("messages", {})
+        item = messages.get(token.removesuffix(".wav"))
+        if item is None or item[1] < time.time():
+            return web.Response(status=404)
+        return web.Response(body=item[0], content_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
+def ha_url_for_go2rtc(hass: HomeAssistant) -> str:
+    """Where go2rtc fetches the message from Home Assistant: the internal address (go2rtc is on the home network)."""
+    try:
+        return get_url(hass, allow_external=False, allow_cloud=False, prefer_external=False)
+    except NoURLAvailableError:
+        try:
+            return get_url(hass, allow_cloud=False)
+        except NoURLAvailableError as err:
+            raise HomeAssistantError("Home Assistant has no address go2rtc could fetch the message from (Settings > System > Network)") from err
+
+
+async def async_play(hass: HomeAssistant, camera_entity: str, wav: bytes, go2rtc: str | None = None, source: str | None = None) -> float:
+    """Plays a PCMA WAV through the camera's two-way audio. Returns its length in seconds once go2rtc took it."""
+    seconds = wav_seconds(wav)
+    token = secrets.token_hex(24)
+    messages: dict = hass.data[DOMAIN].setdefault("messages", {})
+    now = time.time()
+    for old in [t for t, (_, until) in messages.items() if until < now]:
+        messages.pop(old, None)
+    messages[token] = (wav, now + seconds + KEEP_SECONDS)
+
+    server = (go2rtc or go2rtc_url(hass)).rstrip("/")
+    try:
+        source = source or await camera.async_get_stream_source(hass, camera_entity)
+    except Exception as err:  # noqa: BLE001
+        messages.pop(token, None)
+        raise HomeAssistantError(f"{camera_entity} has no stream: {err}") from err
+    if not source:
+        messages.pop(token, None)
+        raise HomeAssistantError(f"{camera_entity} has no stream source")
+    audio = f"ffmpeg:{ha_url_for_go2rtc(hass)}{MESSAGE_PATH}/{token}.wav#input=file#audio=pcma"
+    session = async_get_clientsession(hass, verify_ssl=False)
+    try:
+        # The stream under the name AlexxIT/WebRTC gives it, so a call that is on and the message share one session.
+        async with session.patch(f"{server}/api/streams", params={"name": camera_entity, "src": source}, timeout=10) as r:
+            if r.status >= 400:
+                raise HomeAssistantError(f"go2rtc refused the camera stream (HTTP {r.status}): {(await r.text()).strip()[:200]}")
+        async with session.post(f"{server}/api/streams", params={"dst": camera_entity, "src": audio}, timeout=20) as r:
+            if r.status >= 400:
+                text = (await r.text()).strip()[:200]
+                if "consumer" in text:
+                    raise HomeAssistantError(f"The camera offers no two-way audio (go2rtc: {text})")
+                raise HomeAssistantError(f"go2rtc could not play the message (HTTP {r.status}): {text}")
+    except (TimeoutError, OSError) as err:
+        messages.pop(token, None)
+        raise HomeAssistantError(f"go2rtc at {server} could not be reached: {err}") from err
+    except HomeAssistantError:
+        messages.pop(token, None)
+        raise
+    _LOGGER.debug("Message of %.1f s sent to %s through %s (%s)", seconds, camera_entity, server, audio.split("/message/")[0])
+    return seconds
+
+
+async def async_play_message(hass: HomeAssistant, camera_entity: str, message: str | None = None, media: str | None = None,
+                             tts_engine: str | None = None, go2rtc: str | None = None, wait: bool = True,
+                             source: str | None = None) -> float:
+    """wibox_intercom_call.play_message for one camera: make the audio, convert it, play it."""
+    if bool(message) == bool(media):
+        raise ServiceValidationError("Give either a message (text to speech) or media (a sound file)")
+    if message:
+        wav = await async_convert(hass, None, await async_tts_audio(hass, message, tts_engine))
+    else:
+        path, data = await async_media_audio(hass, str(media))
+        wav = await async_convert(hass, path, data)
+    seconds = await async_play(hass, camera_entity, wav, go2rtc, source)
+    if wait:
+        await asyncio.sleep(seconds + 1)  # what comes next in a script (opening the door) waits for the message to end
+    return seconds

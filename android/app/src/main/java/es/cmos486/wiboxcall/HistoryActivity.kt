@@ -85,6 +85,7 @@ class HistoryActivity : Activity() {
             addView(Ui.text(this@HistoryActivity, entry.doorbellName, 18f, bold = true))
             addView(Ui.text(this@HistoryActivity, DateUtils.formatDateTime(this@HistoryActivity, entry.id, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH), 14f, Ui.MUTED))
             addView(Ui.text(this@HistoryActivity, outcomeText, 14f, outcomeColor, bold = true).apply { setPadding(0, dp(2), 0, 0) })
+            if (entry.description.isNotEmpty()) addView(Ui.text(this@HistoryActivity, entry.description, 14f).apply { setPadding(0, dp(4), 0, 0) })
             Frigate.recordingUrl(entry.frigateUrl, entry.frigateCamera, entry.id)?.let { url ->
                 addView(Ui.button(this@HistoryActivity, getString(R.string.view_recording), Ui.Kind.GHOST, 40) {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))

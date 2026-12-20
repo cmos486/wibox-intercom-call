@@ -58,10 +58,16 @@ jobs:
           WEBRTC_VERSION: ${{ inputs.webrtc_version }}
           GO2RTC_VERSION: ${{ inputs.go2rtc_version }}
           EXTRA_COMPONENTS: custom_components/wibox_intercom_call ci/canary/wibox_canary
-          EXTRA_CONFIG: "wibox_canary:"
+          # The CI helper, and its offline text to speech for the message canary.
+          EXTRA_CONFIG: |
+            wibox_canary:
+            tts:
+              - platform: wibox_canary
         run: bash ci/env/up.sh
       - name: Canary (signed URL from the integration, signalling_check.py)
         run: python ci/canary/call_canary.py "$WORK"
+      - name: Canary (play_message to a fake camera's ONVIF backchannel)
+        run: python ci/canary/backchannel_canary.py "$WORK"
       - name: Failure reason
         id: reason
         if: failure()

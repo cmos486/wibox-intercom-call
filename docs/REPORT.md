@@ -244,3 +244,29 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
 - **Tested on the real phone** (0.1.8 installed): Settings > About > Check for updates offered "0.2.0" with the
   release notes; "Download and install" asked for "Install unknown apps" (already allowed), downloaded the APK, Play
   Protect said it looks safe, the owner tapped Install, and the phone now runs 0.2.0.
+
+## v0.3.0: description, messages at the door, last ring
+
+- `wibox_intercom_call.set_description`: the text reaches the phones of the ring sealed in `poll`; the app shows it on
+  the ringing screen under the name, on the call screen when it comes late, and in the history.
+- `wibox_intercom_call.play_message`: text to speech or a file, PCMA 8 kHz mono, at most 15 s, to the camera's
+  backchannel through go2rtc; ready-made quick options (not set up by themselves), one opening the door after it.
+- Sensor "Last ring" and image "Photo of the last ring" per intercom, kept across restarts.
+- **Tested** (no WiBox, no production Home Assistant, no phone):
+  - 61 integration tests (13 new: the description to every phone of the ring and late after the answer, the history
+    results for each way of answering, missed, duration, the photo, restart, ffmpeg conversion to A-law 8 kHz mono
+    cut at 15 s, the go2rtc requests and the served WAV, a camera without two-way audio, the ready-made options);
+  - app unit tests (new: the description kept with the ring and arriving after the answer) and the debug build;
+  - in Docker with the real go2rtc v1.11.0, Home Assistant stable and AlexxIT/WebRTC v3.7.1
+    (`ci/canary/backchannel_canary.py`, also in the CI canary): a text to speech message through the integration's
+    `play_message` code reached a fake camera's ONVIF backchannel (go2rtc sent `Require:
+    www.onvif.org/ver20/backchannel`, set up only the sendonly audio track) as PCMA, 1.15 s received for a 1.27 s
+    message; a 20 s file arrived as 14.98 s; go2rtc closed the RTSP session 1.1 s after the last packet both times.
+    The call canary still passes in the same environment.
+- **Pending, to do together on the real intercom**:
+  - a message through the WiBox: does its panel play audio **without an active call**, and with a call on (the
+    message then shares the call's RTSP session)? Is the volume and the 8 kHz PCMA fine?
+  - the bus: does the panel stay free a second after the message ends, and does the indoor monitor still answer?
+  - the ready-made "open: leave it on the stairs" (message, then the door);
+  - the description on the real phone (ringing screen, late on the call screen, history) with a real AI automation;
+  - the "Last ring" sensor and photo after real rings (answered on the phone, the handset, the door, missed).

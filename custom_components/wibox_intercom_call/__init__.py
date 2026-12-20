@@ -6,17 +6,20 @@ from datetime import datetime, timezone
 import logging
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_UNAVAILABLE
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, ServiceCall, callback
+from homeassistant.const import STATE_UNAVAILABLE, Platform
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_state_change_event
 import voluptuous as vol
 
-from .answered import current_ring, forget, mark_answered, mark_missed
+from .answered import current_ring, describe, find_ring, forget, mark_answered, mark_missed
 from .app_channel import async_setup_app_channel
+from .backchannel import MessageView, async_play_message
+from .history import MAX_DESCRIPTION, History, history
 from .const import (
     ANSWER_TYPES,
+    CONF_CAMERA,
     CONF_DOOR_SENSOR,
     CONF_EVENT,
     DOMAIN,
@@ -35,6 +38,9 @@ _LOGGER = logging.getLogger(__name__)
 
 SERVICE_TEST_RING = "test_ring"
 SERVICE_SEND_DOORBELLS = "send_doorbells"
+SERVICE_SET_DESCRIPTION = "set_description"
+SERVICE_PLAY_MESSAGE = "play_message"
+PLATFORMS = [Platform.SENSOR, Platform.IMAGE]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
@@ -42,9 +48,12 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     keys = PhoneKeys(hass)
     await keys.async_load()
     hass.data[DOMAIN] = {"keys": keys}
+    hass.data[DOMAIN]["history"] = History(hass)
+    await history(hass).async_load()
     hass.data[DOMAIN]["app_webhook"] = await async_setup_app_channel(hass)
     try:
         hass.http.register_view(SnapshotView())
+        hass.http.register_view(MessageView())
     except RuntimeError as err:  # a router that was frozen before this was set up: only the notification's picture is lost
         _LOGGER.warning("The snapshot address could not be registered, notifications will not show the picture: %s", err)
 
@@ -62,6 +71,39 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         if not await async_send_doorbells(hass, [phone] if phone else None, direct=call.data.get("open_app", False)):
             raise ServiceValidationError("No paired phone to send the intercoms to")
 
+    def chosen_entries(call: ServiceCall) -> list[ConfigEntry]:
+        wanted = call.data.get("intercom")
+        entries = [e for e in hass.config_entries.async_loaded_entries(DOMAIN) if wanted in (None, e.entry_id, e.title)]
+        if not entries:
+            raise ServiceValidationError("No such intercom")
+        return entries
+
+    async def handle_set_description(call: ServiceCall) -> ServiceResponse:
+        call_id = call.data.get("call_id")
+        found = find_ring(hass, chosen_entries(call), str(call_id) if call_id else None)
+        if found is None:
+            raise ServiceValidationError("No ring in progress" if not call_id else f"No recent ring with call_id {call_id}")
+        entry, ring = found
+        describe(hass, entry, ring, str(call.data["text"]).strip()[:MAX_DESCRIPTION])
+        return {"intercom": entry.title, "call_id": ring["id"]}
+
+    async def handle_play_message(call: ServiceCall) -> ServiceResponse:
+        entries = chosen_entries(call)
+        if len(entries) > 1:
+            raise ServiceValidationError("Several intercoms: say which one (intercom)")
+        seconds = await async_play_message(hass, entries[0].data[CONF_CAMERA], call.data.get("message"), call.data.get("media"), call.data.get("tts_engine"))
+        return {"seconds": round(seconds, 1)}
+
+    hass.services.async_register(
+        DOMAIN, SERVICE_SET_DESCRIPTION, handle_set_description,
+        vol.Schema({vol.Required("text"): cv.string, vol.Optional("call_id"): cv.string, vol.Optional("intercom"): cv.string}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_PLAY_MESSAGE, handle_play_message,
+        vol.Schema({vol.Optional("message"): cv.string, vol.Optional("media"): cv.string, vol.Optional("tts_engine"): cv.string, vol.Optional("intercom"): cv.string}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     hass.services.async_register(DOMAIN, SERVICE_SEND_DOORBELLS, handle_send_doorbells, vol.Schema({vol.Optional("phone"): cv.string, vol.Optional("open_app", default=False): cv.boolean}))
     hass.services.async_register(DOMAIN, SERVICE_TEST_RING, handle_test_ring, vol.Schema({vol.Optional("intercom"): cv.string}))
     return True
@@ -101,9 +143,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 return  # the same call announced again
             hass.async_create_task(async_ring(hass, entry, kind, str(call_id) if call_id else None))
         elif kind in ANSWER_TYPES:
-            mark_answered(hass, entry, None, "intercom")
+            mark_answered(hass, entry, None, "intercom", how=kind)
         elif kind in END_TYPES:
             mark_missed(hass, entry, None, kind)
+            history(hass).ended(entry.entry_id)
 
     @callback
     def door_sensor(event: Event[EventStateChangedData]) -> None:
@@ -122,6 +165,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(hass.bus.async_listen(EVENT_ANSWERED, ended))
     entry.async_on_unload(hass.bus.async_listen(EVENT_MISSED, ended))
     entry.async_on_unload(entry.add_update_listener(_reload))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
@@ -131,12 +175,14 @@ async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     forget(hass, entry.entry_id)
-    return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """The intercom is deleted: take away what it left behind; with the last one, the integration's user goes too."""
     hass.data.get(DOMAIN, {}).get("snapshots", {}).pop(entry.entry_id, None)
+    if "history" in hass.data.get(DOMAIN, {}):
+        await history(hass).async_forget(entry.entry_id)
     if not [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]:
         signer = hass.data.get(DOMAIN, {}).pop("signer", None) or Signer(hass)
         await signer.async_remove()

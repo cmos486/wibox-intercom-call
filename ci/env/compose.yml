@@ -11,6 +11,14 @@ services:
       - "127.0.0.1:8554:8554"
       - "8555:8555/tcp"
       - "8555:8555/udp"
+  doorcam:
+    # A fake intercom camera with an ONVIF audio backchannel (ci/canary/doorcam): it records what it is sent.
+    image: python:3.13-alpine
+    command: ["python", "-u", "/app/doorcam.py"]
+    volumes:
+      - ../canary/doorcam:/app:ro
+    ports:
+      - "127.0.0.1:8080:8080"
   homeassistant:
     image: ghcr.io/home-assistant/home-assistant:${HA_VERSION}
     volumes:

@@ -7,7 +7,10 @@ The webhook is reachable from outside the home network (local_only=False): witho
 Messages ("type"):
     button    {"button": n}   run quick option n
     answered  {"ring": id}    this phone answered: the others stop
-    poll      {"ring": id}    -> {"state": "ringing" | "answered" | "missed" | "unknown", "answered": bool}
+    poll      {"ring": id}    -> {"state": "ringing" | "answered" | "missed" | "unknown", "answered": bool,
+                                  "sealed": <package with {"desc": text}> once the ring has a description}
+                              The app asks every couple of seconds while it rings, and every DESCRIPTION_POLL s
+                              during the answered call until a description came (or the ring is over).
     webrtc    {}              -> {"sealed": <package with {"webrtc": {...}}>}: a fresh signed signalling URL
     snapshot  {}              -> {"sealed": <package with {"jpeg": base64}>} or 404 while there is none
     open_test {}              Home Assistant opens the app's test screen on this phone (command_activity)
@@ -26,7 +29,7 @@ from homeassistant.components import webhook
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .answered import ANSWERED, mark_answered, ring_state
+from .answered import ANSWERED, mark_answered, ring_description, ring_state
 from .const import APP_MESSAGE_WINDOW, APP_NONCE_KEEP, DOMAIN
 from .crypto import SealError, open_package, package_phone_id, seal
 from .quick import Seen, async_run
@@ -75,8 +78,13 @@ async def async_setup_app_channel(hass: HomeAssistant) -> str:
         if kind == "answered":
             return web.json_response({"ok": mark_answered(hass, entry, str(message.get("ring", "")) or None, phone[0])})
         if kind == "poll":
-            state = ring_state(hass, entry, str(message.get("ring", "")))
-            return web.json_response({"ok": True, "state": state, "answered": state == ANSWERED})
+            ring_id = str(message.get("ring", ""))
+            state = ring_state(hass, entry, ring_id)
+            answer = {"ok": True, "state": state, "answered": state == ANSWERED}
+            if desc := ring_description(hass, entry, ring_id):
+                # Only the phones of this ring can read it: sealed with the asking phone's key.
+                answer["sealed"] = seal(phone_id, phone[1], json.dumps({"desc": desc}, separators=(",", ":")).encode())
+            return web.json_response(answer)
         if kind == "webrtc":
             return sealed({"webrtc": webrtc_view(hass, entry)})
         if kind == "open_test":

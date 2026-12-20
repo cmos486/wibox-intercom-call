@@ -39,7 +39,7 @@ from .const import (
     RING_MODES,
 )
 from .crypto import pairing_code
-from .quick import normalize_url, open_door_option
+from .quick import PRESETS, normalize_url, open_door_option, preset_option
 from .ring import async_open_test, async_ring, async_send_doorbells, text
 
 
@@ -168,6 +168,7 @@ class WiboxCallOptionsFlow(OptionsFlow):
         self._pairing: str | None = None
         self._phone: str | None = None
         self._slot: int | None = None  # the quick option being edited; None for a new one
+        self._preset: dict[str, Any] | None = None  # a ready-made option to fill a new one with
         self._options: dict[str, Any] | None = None  # options changed during pairing, saved when the flow ends
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -218,22 +219,28 @@ class WiboxCallOptionsFlow(OptionsFlow):
     async def async_step_quick(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Pick a quick option to change, or add one (up to three)."""
         options = self._quick()
+        presets = {
+            key: option
+            for key in PRESETS
+            if (option := preset_option(key, self.hass.config.language or "en", self.config_entry.entry_id, self.config_entry.data.get(CONF_OPEN_DOOR)))
+        }
         if user_input is not None:
-            self._slot = None if user_input["slot"] == "new" else int(user_input["slot"])
-            return await self.async_step_quick_edit()
-        if not options:
-            self._slot = None
+            slot = user_input["slot"]
+            self._preset = presets.get(slot.removeprefix("preset_")) if slot.startswith("preset_") else None
+            self._slot = None if slot == "new" or self._preset else int(slot)
             return await self.async_step_quick_edit()
         choices = [selector.SelectOptionDict(value=str(o["id"]), label=o["label"]) for o in options]
         if len(options) < MAX_QUICK:
             choices.append(selector.SelectOptionDict(value="new", label="+"))
+            # Ready-made: a recorded message at the door (and, for some, the door opened after it).
+            choices += [selector.SelectOptionDict(value=f"preset_{key}", label=f"+ \U0001f50a {option['label']}") for key, option in presets.items()]
         schema = vol.Schema({vol.Required("slot", default=choices[0]["value"]): selector.SelectSelector(selector.SelectSelectorConfig(options=choices, mode=selector.SelectSelectorMode.LIST))})
         return self.async_show_form(step_id="quick", data_schema=schema)
 
     async def async_step_quick_edit(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The look of a quick option and the Home Assistant action it runs."""
         options = self._quick()
-        current = next((o for o in options if o["id"] == self._slot), {})
+        current = next((o for o in options if o["id"] == self._slot), self._preset or {})
         if user_input is not None:
             if user_input.get("remove") and self._slot is not None:
                 return self._save_quick([o for o in options if o["id"] != self._slot])

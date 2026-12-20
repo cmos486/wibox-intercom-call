@@ -39,6 +39,8 @@ class CallActivity : Activity() {
         const val SLIDE_LOCK_DP = 72  // how far up the talk button is slid to lock the microphone on
         const val TALKING_DUCK = 0.3  // the door's loudness while the microphone is open
         const val ANSWER_POLL_MILLIS = 2000L  // how often a ringing phone asks whether the ring was answered elsewhere
+        const val DESCRIPTION_POLL_MILLIS = 3000L  // during the answered call, how often it asks for a late description
+        const val DESCRIPTION_WAIT_MILLIS = 170_000L  // ...and for how long after the ring (Home Assistant keeps a ring 180 s)
         const val RING_FRESH_SECONDS = 90  // a ring older than this, tapped late, just opens the call
         const val SNAPSHOT_TRIES = 6
         const val SIGNATURE_MARGIN_SECONDS = 20  // a signed address this close to its end is renewed before use
@@ -53,6 +55,7 @@ class CallActivity : Activity() {
     private var rtc: WebRtcConfig? = null  // the signalling address in use (from the package, or renewed)
     private var needFresh = false  // the last attempt failed: ask Home Assistant for a new signed address first
     private lateinit var title: TextView
+    private lateinit var descView: TextView  // the ring's description on the call screen, when it came
     private lateinit var controls: LinearLayout
     private lateinit var callRoot: LinearLayout
     private lateinit var headerView: View
@@ -328,11 +331,22 @@ class CallActivity : Activity() {
         val header = Ui.header(this, getString(R.string.app_name), settingsButton, null)
         headerView = header
 
-        val top = LinearLayout(this).apply {
+        val titleLine = LinearLayout(this).apply {
             gravity = Gravity.BOTTOM
-            setPadding(dp(20), dp(4), dp(20), dp(10))
             addView(title, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(timer, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        }
+        descView = Ui.text(this, "", 15f, Ui.MUTED).apply {
+            visibility = View.GONE
+            maxLines = 3
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, dp(4), 0, 0)
+        }
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), dp(10))
+            addView(titleLine, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(descView, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         topRow = top
         val frame = FrameLayout(this)
@@ -592,14 +606,45 @@ class CallActivity : Activity() {
         val config = ringConfig
         if (!ringing || config == null || config.ringId.isEmpty()) return@Runnable
         Thread {
-            val state = QuickClient.ringState(config)
+            val poll = QuickClient.ringState(config)
             runOnUiThread {
+                poll?.description?.let { showDescription(it) }
                 if (!ringing) return@runOnUiThread
-                when (state) {
+                when (poll?.state) {
                     "answered" -> endRing(RingHistory.ANSWERED)  // somebody else (or the handset, or the door) has it
                     "missed" -> endRing(RingHistory.MISSED)  // the intercom gave up
                     else -> window.decorView.postDelayed(pollAnswered, ANSWER_POLL_MILLIS)
                 }
+            }
+        }.start()
+    }
+
+    private var description = ""
+    private var ringStartedAt = 0L
+
+    /** The ring's description (from Home Assistant): under the name while it rings, under the title in the call, and in the history. */
+    private fun showDescription(text: String) {
+        if (text == description) return
+        description = text
+        ringOverlay.setDescription(text)
+        descView.text = text
+        descView.visibility = View.VISIBLE
+        if (ringEntryId != 0L) history.setDescription(ringEntryId, text)
+    }
+
+    /**
+     * After the answer, a description can still come (an AI takes a few seconds): ask every few seconds, until it came,
+     * the call ended, or the ring is too old for Home Assistant to know it.
+     */
+    private val pollDescription: Runnable = Runnable {
+        val config = ringConfig
+        if (ringing || ended || description.isNotEmpty() || config == null || config.ringId.isEmpty()) return@Runnable
+        if (System.currentTimeMillis() - ringStartedAt > DESCRIPTION_WAIT_MILLIS) return@Runnable
+        Thread {
+            val poll = QuickClient.ringState(config)
+            runOnUiThread {
+                poll?.description?.let { showDescription(it) }
+                if (description.isEmpty() && !ended) window.decorView.postDelayed(pollDescription, DESCRIPTION_POLL_MILLIS)
             }
         }.start()
     }
@@ -631,6 +676,9 @@ class CallActivity : Activity() {
     private fun startRinging(config: CameraConfig) {
         ringing = true
         ringConfig = config
+        description = ""
+        descView.visibility = View.GONE
+        ringStartedAt = System.currentTimeMillis()
         window.decorView.post(pollAnswered)
         lostWhileRinging = false
         ringEntryId = System.currentTimeMillis()
@@ -729,6 +777,7 @@ class CallActivity : Activity() {
         audioRetried = false
         restartSession(config, true)
         updateButton()
+        if (description.isEmpty()) window.decorView.postDelayed(pollDescription, DESCRIPTION_POLL_MILLIS)
     }
 
     private fun deny() = endRing(RingHistory.DENIED)
@@ -977,6 +1026,7 @@ class CallActivity : Activity() {
         emptyButton.removeCallbacks(countdown)
         window.decorView.removeCallbacks(ringTimeout)
         window.decorView.removeCallbacks(pollAnswered)
+        window.decorView.removeCallbacks(pollDescription)
         window.decorView.removeCallbacks(networkGrace)
         ringPlayer?.stop()
         timer.removeCallbacks(tick); disconnect(); super.onDestroy()

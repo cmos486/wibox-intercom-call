@@ -13,3 +13,6 @@ webrtc:
     - 127.0.0.1:8555
 log:
   level: info
+  exec: debug
+  streams: debug
+  rtsp: debug

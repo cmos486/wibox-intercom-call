@@ -49,5 +49,9 @@ APP_PACKAGE = "es.cmos486.wiboxcall"
 APP_ACTIVITY = "es.cmos486.wiboxcall/.CallActivity"
 APP_OPEN_TEST = "es.cmos486.wiboxcall.OpenTestActivity"  # the screen a test of the automatic opening shows
 
+MAX_MESSAGE_SECONDS = 15  # a recorded message holds the intercom bus while it plays: never longer than this
+DEFAULT_GO2RTC = "http://localhost:1984"  # where AlexxIT/WebRTC runs go2rtc itself when no address is configured
+DESCRIPTION_POLL = 3  # seconds between the app's questions for a late description (see app_channel.py)
+
 SIGNAL_PATH = "/api/webrtc/ws"  # AlexxIT/WebRTC proxy to go2rtc /api/ws
 SYSTEM_USER_NAME = "WiBox Intercom Call"

@@ -52,7 +52,7 @@
       },
       "quick": {
         "title": "Quick options",
-        "description": "Shortcuts on the ringing and call screens (up to three). Pick one to change, or + to add one.",
+        "description": "Shortcuts on the ringing and call screens (up to three). Pick one to change, + to add one, or a ready-made one (\ud83d\udd0a) that speaks a message at the door: you see it filled in before it is saved.",
         "data": {
           "slot": "Option"
         }
@@ -151,6 +151,70 @@
           "name": "Open the app",
           "description": "Open WiBox Call directly instead of sending a notification."
         }
+      }
+    },
+    "set_description": {
+      "name": "Set the ring's description",
+      "description": "Shows a text (for example from an AI that looked at the camera) on the phones' ringing and call screens, and keeps it in the history.",
+      "fields": {
+        "text": {
+          "name": "Text",
+          "description": "What the phones show under the intercom's name."
+        },
+        "call_id": {
+          "name": "Call id",
+          "description": "The ring it is for (the WiBox call_id, as in the ring event); the ring in progress when empty."
+        },
+        "intercom": {
+          "name": "Intercom",
+          "description": "Name or id; needed only with several intercoms."
+        }
+      }
+    },
+    "play_message": {
+      "name": "Play a message at the door",
+      "description": "Speaks a text (text to speech) or plays a sound file through the intercom's loudspeaker, at most 15 seconds. The intercom's bus is busy while it plays.",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "Text to speak."
+        },
+        "media": {
+          "name": "Sound file",
+          "description": "A media-source id, an http(s) address or a file Home Assistant may read, instead of a message."
+        },
+        "tts_engine": {
+          "name": "Text to speech engine",
+          "description": "The default one when empty."
+        },
+        "intercom": {
+          "name": "Intercom",
+          "description": "Name or id; needed only with several intercoms."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_ring": {
+        "name": "Last ring",
+        "state_attributes": {
+          "result": {
+            "name": "Result",
+            "state": {
+              "answered_phone": "Answered on a phone",
+              "answered_handset": "Answered on the handset",
+              "door_opened": "Door opened",
+              "missed": "Missed",
+              "ringing": "Ringing"
+            }
+          }
+        }
+      }
+    },
+    "image": {
+      "last_ring_photo": {
+        "name": "Photo of the last ring"
       }
     }
   }

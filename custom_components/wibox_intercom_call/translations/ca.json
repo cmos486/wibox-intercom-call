@@ -52,7 +52,7 @@
       },
       "quick": {
         "title": "Opcions r\u00e0pides",
-        "description": "Dreceres a les pantalles de timbre i trucada (fins a tres). Tria'n una per canviar-la, o + per afegir-ne.",
+        "description": "Dreceres a les pantalles de timbre i trucada (fins a tres). Tria'n una per canviar-la, + per afegir-ne una, o una de feta (\ud83d\udd0a) que diu un missatge a la porta: la veur\u00e0s plena abans de desar-la.",
         "data": {
           "slot": "Opci\u00f3"
         }
@@ -151,6 +151,70 @@
           "name": "Obre l'app",
           "description": "Obre WiBox Call directament en lloc d'enviar una notificaci\u00f3."
         }
+      }
+    },
+    "set_description": {
+      "name": "Posar la descripci\u00f3 del timbre",
+      "description": "Mostra un text (per exemple d'una IA que ha mirat la c\u00e0mera) a les pantalles de timbre i trucada dels m\u00f2bils, i el desa a l'historial.",
+      "fields": {
+        "text": {
+          "name": "Text",
+          "description": "El que els m\u00f2bils mostren sota el nom del porter."
+        },
+        "call_id": {
+          "name": "Id de trucada",
+          "description": "El timbre al qual va (el call_id del WiBox, com a l'esdeveniment); el que sona si es deixa buit."
+        },
+        "intercom": {
+          "name": "Porter",
+          "description": "Nom o id; nom\u00e9s cal amb diversos porters."
+        }
+      }
+    },
+    "play_message": {
+      "name": "Dir un missatge a la porta",
+      "description": "Diu un text (text a veu) o reprodueix un fitxer de so per l'altaveu del porter, 15 segons com a m\u00e0xim. El bus del porter queda ocupat mentre sona.",
+      "fields": {
+        "message": {
+          "name": "Missatge",
+          "description": "Text que es diu."
+        },
+        "media": {
+          "name": "Fitxer de so",
+          "description": "Un id de media-source, una adre\u00e7a http(s) o un fitxer que Home Assistant pugui llegir, en lloc d'un missatge."
+        },
+        "tts_engine": {
+          "name": "Motor de text a veu",
+          "description": "El predeterminat si es deixa buit."
+        },
+        "intercom": {
+          "name": "Porter",
+          "description": "Nom o id; nom\u00e9s cal amb diversos porters."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_ring": {
+        "name": "\u00daltim timbre",
+        "state_attributes": {
+          "result": {
+            "name": "Resultat",
+            "state": {
+              "answered_phone": "Respost en un m\u00f2bil",
+              "answered_handset": "Respost al telefonet",
+              "door_opened": "Porta oberta",
+              "missed": "Perdut",
+              "ringing": "Sonant"
+            }
+          }
+        }
+      }
+    },
+    "image": {
+      "last_ring_photo": {
+        "name": "Foto de l'\u00faltim timbre"
       }
     }
   }

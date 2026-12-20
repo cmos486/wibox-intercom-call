@@ -22,6 +22,40 @@ def open_door_option(entity_id: str, label: str = "Open door") -> dict[str, Any]
     return {"id": 1, "label": label, "icon": "door", "hold": True, "action": [{"action": "button.press", "target": {"entity_id": entity_id}}]}
 
 
+# Ready-made quick options that speak a recorded message at the door (wibox_intercom_call.play_message). None is set up
+# by itself: the person picks one in the quick options, sees it filled in, and saves it.
+PRESETS: dict[str, dict[str, tuple[str, str]]] = {
+    # key: {language: (label, message)}
+    "coming": {
+        "en": ("Coming down", "I'm coming down."),
+        "es": ("Ahora bajo", "Ahora bajo."),
+        "ca": ("Ara baixo", "Ara baixo."),
+    },
+    "mailbox": {
+        "en": ("Leave it in the mailbox", "We are not at home. Please leave it in the mailbox."),
+        "es": ("D\u00e9jelo en el buz\u00f3n", "No estamos en casa. D\u00e9jelo en el buz\u00f3n, por favor."),
+        "ca": ("Deixi-ho a la b\u00fastia", "No som a casa. Deixi-ho a la b\u00fastia, si us plau."),
+    },
+    "stairs": {
+        "en": ("Open: leave it on the stairs", "We are not at home. I'll open the door, please leave it on the stairs."),
+        "es": ("Abrir: d\u00e9jelo en la escalera", "No estamos en casa. Le abro, d\u00e9jelo en la escalera, por favor."),
+        "ca": ("Obrir: deixi-ho a l'escala", "No som a casa. Li obro, deixi-ho a l'escala, si us plau."),
+    },
+}
+PRESETS_OPENING = ("stairs",)  # these open the door after the message, so they need hold to confirm
+
+
+def preset_option(key: str, language: str, intercom: str, open_door: str | None) -> dict[str, Any] | None:
+    """A ready-made option (without its id): the message, then the door for the ones that open it. None without a door."""
+    if key in PRESETS_OPENING and not open_door:
+        return None
+    label, message = PRESETS[key].get(language.split("-")[0], PRESETS[key]["en"])
+    action: list[dict[str, Any]] = [{"action": f"{DOMAIN}.play_message", "data": {"intercom": intercom, "message": message}}]
+    if key in PRESETS_OPENING:
+        action.append({"action": "button.press", "target": {"entity_id": open_door}})
+    return {"label": label, "icon": "door" if key in PRESETS_OPENING else "bell", "hold": key in PRESETS_OPENING, "action": action}
+
+
 def options_of(entry: ConfigEntry) -> list[dict[str, Any]]:
     return list(entry.options.get(CONF_QUICK, []))
 

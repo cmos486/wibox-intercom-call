@@ -31,6 +31,7 @@ from .const import (
     SIGN_SECONDS,
 )
 from .crypto import seal
+from .history import history
 from .keys import PhoneKeys
 from .quick import base_url, frigate_view, public_view
 from .snapshot import async_take, store_snapshot
@@ -168,6 +169,7 @@ async def async_ring(hass: HomeAssistant, entry: ConfigEntry, kind: str, call_id
     if (data := await async_take(hass, sources)) is not None:
         # Kept in memory and shown from an address that needs a login: the Companion app sends its own.
         image = f"{store_snapshot(hass, entry.entry_id, data)}?t={int(time.time())}"
+        await history(hass).async_photo(entry.entry_id, ring_id, data)
 
     for service in phones:
         if sealed[service] is not None and phone_mode(entry, service) == "open_app":

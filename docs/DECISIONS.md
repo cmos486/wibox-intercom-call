@@ -331,3 +331,30 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
 - **Actions pinned by commit** in the new workflows (checkout v7.0.1, setup-python v7.1.0, upload-artifact v7.0.2,
   claude-code-action v1.0.298); permissions are set per job, the workflow default is none. The older workflows
   (tests, validate, release) are left as they were.
+
+## Description, messages at the door and the last ring (v0.3.0)
+
+- **The description travels in `poll`**, sealed per phone, instead of a push. Alternatives: a `command_activity`
+  (reopens the screen) or a notification (shows a notification for a text). The phones already poll while ringing;
+  after the answer the app keeps asking every 3 s until it has one (at most 170 s). Cost: a few small requests.
+- **The integration calls no AI**: it only receives the text (`set_description`); the README shows LLM Vision.
+- **Messages are made in Home Assistant and played by go2rtc**: text to speech and ffmpeg in Home Assistant (PCMA
+  8 kHz mono, cut at 15 s) and `POST /api/streams?dst=<entity>&src=ffmpeg:<wav address>` in go2rtc. Alternatives:
+  give go2rtc the text to speech address and let its ffmpeg convert (no guaranteed length limit: `#raw=-t 15` has a
+  space, which go2rtc's API refuses), or send RTP from Home Assistant (a second RTSP client next to go2rtc's).
+- **The go2rtc stream is named after the camera entity**, like AlexxIT/WebRTC does, and created with PATCH (not PUT,
+  which writes go2rtc's config), so a call and a message share one RTSP session.
+- **The WAV is served without login** from a random 192-bit address that lives only while the message plays: go2rtc
+  cannot log in.
+- **Limit 15 s, in the conversion**; the action waits for the end of the message, so "message then open the door" is
+  two steps of one script. go2rtc closes its own RTSP session a second after the audio ends.
+- **Ready-made messages are offered in the quick options, none set up**: picking one fills in the form, which is saved
+  only when the person submits it. The one that opens the door needs hold to confirm.
+- **`established` counts as answered on a phone** (unknown which): the WiBox has its own events for the handset and
+  the door. The answered event keeps `by: intercom` for compatibility; only the history uses the WiBox event type.
+- **The last ring is kept in a store and a file**, saved at once on every change (a ring is rare), not with
+  RestoreEntity: the image needs its bytes and both entities share one record.
+- **Duration is the answered call's length** (answer to the WiBox's end event), empty for missed rings or when the
+  WiBox gives no end.
+- **The message canary uses a fake camera and a CI-only text to speech** (no internet, no demo integration, which
+  adds its own cameras). The real WiBox is never used.

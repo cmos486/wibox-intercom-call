@@ -52,7 +52,7 @@
       },
       "quick": {
         "title": "Opciones r\u00e1pidas",
-        "description": "Atajos en las pantallas de timbre y llamada (hasta tres). Elige una para cambiarla, o + para a\u00f1adir.",
+        "description": "Atajos en las pantallas de timbre y llamada (hasta tres). Elige uno para cambiarlo, + para a\u00f1adir uno, o uno ya hecho (\ud83d\udd0a) que dice un mensaje en la puerta: lo ver\u00e1s relleno antes de guardarlo.",
         "data": {
           "slot": "Opci\u00f3n"
         }
@@ -151,6 +151,70 @@
           "name": "Abrir la app",
           "description": "Abre WiBox Call directamente en vez de enviar una notificaci\u00f3n."
         }
+      }
+    },
+    "set_description": {
+      "name": "Poner la descripci\u00f3n del timbrazo",
+      "description": "Muestra un texto (por ejemplo de una IA que ha mirado la c\u00e1mara) en las pantallas de timbre y llamada de los m\u00f3viles, y lo guarda en el historial.",
+      "fields": {
+        "text": {
+          "name": "Texto",
+          "description": "Lo que los m\u00f3viles muestran bajo el nombre del portero."
+        },
+        "call_id": {
+          "name": "Id de llamada",
+          "description": "El timbrazo al que va (el call_id del WiBox, como en el evento); el que est\u00e1 sonando si se deja vac\u00edo."
+        },
+        "intercom": {
+          "name": "Portero",
+          "description": "Nombre o id; solo hace falta con varios porteros."
+        }
+      }
+    },
+    "play_message": {
+      "name": "Decir un mensaje en la puerta",
+      "description": "Dice un texto (texto a voz) o reproduce un fichero de sonido por el altavoz del portero, 15 segundos como m\u00e1ximo. El bus del portero queda ocupado mientras suena.",
+      "fields": {
+        "message": {
+          "name": "Mensaje",
+          "description": "Texto que se dice."
+        },
+        "media": {
+          "name": "Fichero de sonido",
+          "description": "Un id de media-source, una direcci\u00f3n http(s) o un fichero que Home Assistant pueda leer, en vez de un mensaje."
+        },
+        "tts_engine": {
+          "name": "Motor de texto a voz",
+          "description": "El predeterminado si se deja vac\u00edo."
+        },
+        "intercom": {
+          "name": "Portero",
+          "description": "Nombre o id; solo hace falta con varios porteros."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_ring": {
+        "name": "\u00daltimo timbrazo",
+        "state_attributes": {
+          "result": {
+            "name": "Resultado",
+            "state": {
+              "answered_phone": "Contestado en un m\u00f3vil",
+              "answered_handset": "Contestado en el telefonillo",
+              "door_opened": "Puerta abierta",
+              "missed": "Perdido",
+              "ringing": "Sonando"
+            }
+          }
+        }
+      }
+    },
+    "image": {
+      "last_ring_photo": {
+        "name": "Foto del \u00faltimo timbrazo"
       }
     }
   }

@@ -137,13 +137,103 @@ app's default is 150): the app always hangs up first, and the firmware stays the
   intercom bus line and stop the indoor monitor from answering); ICE servers (default `stun:stun.cloudflare.com:3478`); an optional image entity used for the
   snapshot when the camera gives none; optional Frigate address and camera for the recording link in the history.
 - **Quick options**: up to three buttons on the ring and call screens, each running any Home Assistant action, optionally
-  hold to confirm. The phone only knows their label and icon.
+  hold to confirm. The phone only knows their label and icon. Ready-made ones that speak a message at the door
+  (marked with a speaker, none set up by itself): "Coming down", "We are not at home, leave it in the mailbox", and
+  "We are not at home, I'll open, leave it on the stairs" (this one opens the door after the message, with hold to
+  confirm). Picking one fills in the form; you can change the text before saving.
 - **Pair a phone**, **Send a test ring**, **Test the automatic opening on a phone** (the phone's Home Assistant app is
   asked to open WiBox Call's test screen; the result is kept in the app's Settings).
 
-Services: `wibox_intercom_call.test_ring`, `wibox_intercom_call.send_doorbells`. Events:
+Services: `wibox_intercom_call.test_ring`, `wibox_intercom_call.send_doorbells`,
+`wibox_intercom_call.set_description`, `wibox_intercom_call.play_message` (below). Events:
 `wibox_intercom_call_ring`, `wibox_intercom_call_answered` (`by`: phone, `intercom`, `door`),
 `wibox_intercom_call_missed` (`reason`), `wibox_intercom_call_button`.
+
+## Description of the visitor (for example from an AI)
+
+`wibox_intercom_call.set_description` (`text`; optional `call_id`, the ring in progress by default; optional
+`intercom`) sends a text to the phones of that ring over their encrypted channel. The app shows it under the
+intercom's name on the ringing screen as soon as it arrives (nothing waits for it), keeps it in the ring's history,
+and, if it comes after the answer, shows it on the call screen. It is also the `description` of the "Last ring"
+sensor. The integration does not call any AI service: it only carries the text. Example with
+[LLM Vision](https://github.com/valentinfrlch/ha-llmvision) (fill in your own provider):
+
+```yaml
+automation:
+  - alias: Describe who is at the door
+    triggers:
+      - trigger: event
+        event_type: wibox_intercom_call_ring
+    actions:
+      - action: llmvision.image_analyzer
+        data:
+          provider: YOUR_PROVIDER_ENTRY_ID
+          image_entity: [camera.my_intercom]
+          message: >-
+            In one short sentence, in Spanish, describe who is at the door and what they carry.
+          max_tokens: 60
+        response_variable: vision
+      - action: wibox_intercom_call.set_description
+        data:
+          text: "{{ vision.response_text }}"
+          call_id: "{{ trigger.event.data.ring }}"
+```
+
+The phone asks for it while it rings (every 2 s) and for up to about 3 minutes after the answer (every 3 s), so a
+description that takes a few seconds still arrives.
+
+## Messages through the intercom's loudspeaker
+
+`wibox_intercom_call.play_message` speaks a text (`message`, with Home Assistant's text to speech: the default engine,
+or `tts_engine`) or plays a sound file (`media`: a `media-source://` id, an http(s) address, or a file Home Assistant
+may read) at the door, through the camera's two-way audio:
+
+- the audio is converted to PCMA (G.711 A-law) 8 kHz mono and **cut at 15 seconds**;
+- it goes to the go2rtc server AlexxIT/WebRTC uses (its configured address, else `http://localhost:1984`), which
+  plays it to the camera's ONVIF backchannel (`POST /api/streams?dst=<camera entity>&src=...`);
+- the action returns when the message has ended (`{"seconds": ...}`), so a door opening after it in the same script
+  waits for it.
+
+**While a message plays, the intercom's bus (VDS line) is busy**, as during a call: the RTSP session to the WiBox is
+open from the start of the message until about a second after its end, and then closed. Keep messages short. Whether
+the WiBox panel plays audio when no call is active has not been tested on a real intercom yet (see docs/REPORT.md).
+go2rtc must reach Home Assistant at its internal address (Settings > System > Network) to fetch the message.
+
+```yaml
+action: wibox_intercom_call.play_message
+data:
+  message: Ahora bajo.
+```
+
+## The last ring in Home Assistant
+
+Each intercom has a device with:
+
+- **Last ring** (`sensor.<intercom>_last_ring`): the time of the last ring; attributes `result` (`answered_phone`,
+  `answered_handset`, `door_opened`, `missed`, or `ringing` while it rings), `phone` (the phone that answered, when
+  it was one of the paired phones), `duration` (seconds the answered call lasted, once the WiBox says it ended),
+  `description` (from `set_description`) and `call_id`;
+- **Photo of the last ring** (`image.<intercom>_photo_of_the_last_ring`): the snapshot taken when it rang.
+
+Both are kept across restarts. Entity ids depend on your language and intercom name. A dashboard card:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: picture-entity
+    entity: image.my_intercom_photo_of_the_last_ring
+    show_state: false
+    name: Last ring
+  - type: markdown
+    content: >-
+      {% set s = 'sensor.my_intercom_last_ring' %}
+      **{{ as_timestamp(states(s)) | timestamp_custom('%d/%m %H:%M') if states(s) not in ['unknown', 'unavailable'] else '-' }}**
+      - {{ state_attr(s, 'result') | replace('_', ' ') }}
+      {% if state_attr(s, 'phone') %}({{ state_attr(s, 'phone') }}){% endif %}
+      {% if state_attr(s, 'duration') %}, {{ state_attr(s, 'duration') }} s{% endif %}
+
+      {{ state_attr(s, 'description') or '' }}
+```
 
 ## Security
 
@@ -151,6 +241,8 @@ Services: `wibox_intercom_call.test_ring`, `wibox_intercom_call.send_doorbells`.
   phone is sealed with it (AES-256-GCM); everything the phone sends back is sealed too, carries a timestamp and a
   random id, and is refused when old or seen before.
 - The app webhook accepts requests from outside the home network; without a phone key nothing is accepted.
+- A message for the door is served to go2rtc without a login, from a random address (192 bits) that answers only while
+  the message plays.
 - The signalling address is signed by Home Assistant for one path and query (`/api/webrtc/ws?entity=<camera>`), for
   5 minutes, on behalf of a read-only system user. It cannot be used for anything else.
 

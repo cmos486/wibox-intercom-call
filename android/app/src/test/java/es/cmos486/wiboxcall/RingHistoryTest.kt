@@ -45,6 +45,18 @@ class RingHistoryTest {
         assertEquals("front", e.frigateCamera)
     }
 
+    @Test fun aDescriptionIsKeptWithTheRing() {
+        val dir = folder.newFolder("rings")
+        val history = RingHistory(dir)
+        history.add(entry(7))
+        assertEquals("", history.list().single().description)
+        history.setOutcome(7, RingHistory.ANSWERED)
+        history.setDescription(7, "A courier with a parcel")  // it can arrive after the answer
+        val again = RingHistory(dir).list().single()
+        assertEquals("A courier with a parcel", again.description)
+        assertEquals(RingHistory.ANSWERED, again.outcome)
+    }
+
     @Test fun clearingRemovesEverything() {
         val history = RingHistory(folder.newFolder("rings"))
         history.add(entry(1)); history.setImage(1, byteArrayOf(1))

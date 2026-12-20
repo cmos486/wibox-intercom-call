@@ -1,7 +1,7 @@
 {
   "domain": "wibox_intercom_call",
   "name": "WiBox Intercom Call",
-  "after_dependencies": ["webrtc", "mobile_app"],
+  "after_dependencies": ["webrtc", "mobile_app", "tts", "ffmpeg", "media_source"],
   "codeowners": ["@cmos486"],
   "config_flow": true,
   "dependencies": ["webhook", "http", "camera", "image"],
@@ -10,5 +10,5 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/cmos486/wibox-intercom-call/issues",
   "requirements": [],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

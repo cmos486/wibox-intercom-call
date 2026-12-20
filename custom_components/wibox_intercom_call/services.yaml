@@ -18,3 +18,45 @@ send_doorbells:
       default: false
       selector:
         boolean:
+
+set_description:
+  fields:
+    text:
+      required: true
+      example: A delivery person with a parcel
+      selector:
+        text:
+          multiline: true
+    call_id:
+      required: false
+      selector:
+        text:
+    intercom:
+      required: false
+      example: Portero
+      selector:
+        text:
+
+play_message:
+  fields:
+    message:
+      required: false
+      example: We are not at home. Please leave it in the mailbox.
+      selector:
+        text:
+    media:
+      required: false
+      example: media-source://media_source/local/doorbell/coming.mp3
+      selector:
+        text:
+    tts_engine:
+      required: false
+      example: tts.piper
+      selector:
+        entity:
+          domain: tts
+    intercom:
+      required: false
+      example: Portero
+      selector:
+        text:
