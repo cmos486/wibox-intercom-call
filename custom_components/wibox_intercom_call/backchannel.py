@@ -15,6 +15,7 @@ While it plays, the RTSP session holds the intercom's bus (the VDS line), like a
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 import logging
 import os
 import secrets
@@ -22,6 +23,7 @@ import time
 
 from aiohttp import web
 from homeassistant.components import camera
+from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -247,3 +249,39 @@ async def async_preview_message(hass: HomeAssistant, media_player: str, message:
         blocking=True,
     )
     return seconds
+
+
+PREVIEW_PATH = "/api/wibox_intercom_call/preview"
+PREVIEW_MINUTES = 10
+
+
+class PreviewView(HomeAssistantView):
+    """GET /api/wibox_intercom_call/preview/<random>.wav?authSig=...: a message preview for the browser that configures.
+
+    Needs Home Assistant's login or a signed link (authSig, a few minutes): the address from async_signed_preview.
+    """
+
+    url = PREVIEW_PATH + "/{token}"
+    name = "api:wibox_intercom_call:preview"
+    requires_auth = True
+
+    async def get(self, request: web.Request, token: str) -> web.Response:
+        previews = request.app[KEY_HASS].data.get(DOMAIN, {}).get("previews", {})
+        item = previews.get(token.removesuffix(".wav"))
+        if item is None or item[1] < time.time():
+            return web.Response(status=404)
+        return web.Response(body=item[0], content_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
+async def async_signed_preview(hass: HomeAssistant, message: str, tts_engine: str | None = None) -> tuple[str, float]:
+    """Makes the preview (same audio as play_message, go2rtc untouched) and returns a signed, short-lived relative link
+    to it, for the browser of the person configuring, and its length in seconds."""
+    wav = await async_preview_audio(hass, message, None, tts_engine)
+    token = secrets.token_hex(24)
+    previews: dict = hass.data[DOMAIN].setdefault("previews", {})
+    now = time.time()
+    for old in [t for t, (_, until) in previews.items() if until < now]:
+        previews.pop(old, None)
+    previews[token] = (wav, now + PREVIEW_MINUTES * 60)
+    link = async_sign_path(hass, f"{PREVIEW_PATH}/{token}.wav", timedelta(minutes=PREVIEW_MINUTES))
+    return link, (len(wav) - WAV_HEADER) / 16000

@@ -14,8 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** One shortcut: an icon and a name. With "hold to confirm", it fills while pressed and only acts when it is full. */
-class QuickChip(context: Context, private val option: QuickOption, private val horizontal: Boolean = false, private val onLongPress: ((QuickChip) -> Unit)? = null,
-                private val onPress: (QuickChip) -> Unit) : LinearLayout(context) {
+class QuickChip(context: Context, private val option: QuickOption, private val horizontal: Boolean = false, private val onPress: (QuickChip) -> Unit) : LinearLayout(context) {
     private val d = resources.displayMetrics.density
     private val icon = ImageView(context)
     private val label = TextView(context)
@@ -46,8 +45,6 @@ class QuickChip(context: Context, private val option: QuickOption, private val h
         addView(label, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { if (horizontal) marginStart = (16 * d).toInt() else topMargin = (6 * d).toInt() })
         contentDescription = option.label
         if (!option.hold) setOnClickListener { onPress(this) }
-        // A long press plays a message on the phone (a preview). Not on hold-to-confirm buttons: there holding confirms.
-        if (!option.hold && onLongPress != null) setOnLongClickListener { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); onLongPress.invoke(this); true }
     }
 
     override fun dispatchDraw(canvas: Canvas) {
@@ -115,29 +112,12 @@ class QuickChip(context: Context, private val option: QuickOption, private val h
 class QuickRow(context: Context, private val vertical: Boolean = false) : LinearLayout(context) {
     init { orientation = if (vertical) VERTICAL else HORIZONTAL; isBaselineAligned = false }
 
-    /** [onPreview]: plays a message option on the phone; a long press on it, and in a list also a play button beside it. */
-    fun set(options: List<QuickOption>, onPreview: ((QuickOption) -> Unit)? = null, onPress: (QuickOption, QuickChip) -> Unit) {
+    fun set(options: List<QuickOption>, onPress: (QuickOption, QuickChip) -> Unit) {
         removeAllViews()
         val d = resources.displayMetrics.density
         for ((i, option) in options.take(QuickOption.MAX).withIndex()) {
-            val preview = if (option.message && onPreview != null) { _: QuickChip -> onPreview(option) } else null
-            val chip = QuickChip(context, option, horizontal = vertical, onLongPress = preview) { c -> onPress(option, c) }
-            if (vertical && preview != null) {
-                // In a list, a play button beside each message: also for hold-to-confirm ones, which have no long press.
-                val play = ImageView(context).apply {
-                    setImageResource(R.drawable.ic_play)
-                    background = Ui.surface(context, Ui.SURFACE2, 18, Ui.OUTLINE)
-                    scaleType = ImageView.ScaleType.CENTER
-                    contentDescription = context.getString(R.string.preview_message)
-                    setOnClickListener { onPreview!!(option) }
-                }
-                val line = LinearLayout(context).apply {
-                    isBaselineAligned = false
-                    addView(chip, LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-                    addView(play, LayoutParams((56 * d).toInt(), android.view.ViewGroup.LayoutParams.MATCH_PARENT).apply { marginStart = (8 * d).toInt() })
-                }
-                addView(line, LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP_CONTENT).apply { if (i > 0) topMargin = (8 * d).toInt() })
-            } else if (vertical) addView(chip, LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP_CONTENT).apply { if (i > 0) topMargin = (8 * d).toInt() })
+            val chip = QuickChip(context, option, horizontal = vertical) { c -> onPress(option, c) }
+            if (vertical) addView(chip, LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP_CONTENT).apply { if (i > 0) topMargin = (8 * d).toInt() })
             else addView(chip, LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) marginStart = (8 * d).toInt() })  // one height for all
         }
         visibility = if (options.isEmpty()) GONE else VISIBLE

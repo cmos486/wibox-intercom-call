@@ -15,7 +15,7 @@ import voluptuous as vol
 
 from .answered import current_ring, describe, find_ring, forget, mark_answered, mark_missed
 from .app_channel import async_setup_app_channel
-from .backchannel import MessageView, async_play_message, async_preview_message
+from .backchannel import MessageView, PreviewView, async_play_message, async_preview_message
 from .quick import without_default_open_door
 from .history import MAX_DESCRIPTION, History, history
 from .const import (
@@ -57,6 +57,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     try:
         hass.http.register_view(SnapshotView())
         hass.http.register_view(MessageView())
+        hass.http.register_view(PreviewView())
     except RuntimeError as err:  # a router that was frozen before this was set up: only the notification's picture is lost
         _LOGGER.warning("The snapshot address could not be registered, notifications will not show the picture: %s", err)
 

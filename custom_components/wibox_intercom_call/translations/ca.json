@@ -52,7 +52,7 @@
       },
       "quick": {
         "title": "Opcions r\u00e0pides",
-        "description": "Dreceres a les pantalles de timbre, trucada i principal (fins a {max}), a m\u00e9s del bot\u00f3 fix Obrir porta. Cada missatge mostra l'etiqueta del bot\u00f3 i, entre cometes, el text complet que diu. \ud83d\udd0a diu un missatge, \ud83d\udd0a\ud83d\udeaa el diu i despr\u00e9s obre la porta. Tria'n una per canviar-la, o afegeix missatges predefinits (diversos alhora), un missatge propi o una acci\u00f3.",
+        "description": "Dreceres a les pantalles de timbre, trucada i principal (fins a {max}), a m\u00e9s del bot\u00f3 fix Obrir porta. Cada missatge mostra l'etiqueta del bot\u00f3 i, entre cometes, el text complet que diu. \ud83d\udd0a diu un missatge, \ud83d\udd0a\ud83d\udeaa el diu i despr\u00e9s obre la porta. Per escoltar un missatge abans de desar-lo, obre'l (o afegeix-lo) i marca \"Previsualitzar\" dins del seu formulari: el pots reproduir aqu\u00ed al navegador, o en un reproductor amb \"Escoltar a\". Tria'n una per canviar-la, o afegeix missatges predefinits (diversos alhora), un missatge propi o una acci\u00f3.",
         "data": {
           "slot": "Opci\u00f3"
         }
@@ -103,7 +103,7 @@
       },
       "quick_message": {
         "title": "Missatge a la porta",
-        "description": "Bot\u00f3: **{label}**\nDiu: \"{message}\"\n\nL'etiqueta del bot\u00f3 \u00e9s curta; el missatge \u00e9s el text complet que es diu per l'altaveu del porter (15 s com a m\u00e0xim; el bus del porter queda ocupat mentre sona). Amb \"Missatge + obrir porta\", diu el missatge i, quan acaba (amb l'espera configurada a sota), obre la porta; sempre demana mantenir premut per confirmar. \"Escoltar a\" reprodueix el missatge en un reproductor en enviar, sense fer servir el porter, i torna aqu\u00ed.",
+        "description": "Bot\u00f3: **{label}**\nDiu: \"{message}\"\n\nL'etiqueta del bot\u00f3 \u00e9s curta; el missatge \u00e9s el text complet que es diu per l'altaveu del porter (15 s com a m\u00e0xim; el bus del porter queda ocupat mentre sona). Amb \"Missatge + obrir porta\", diu el missatge i, quan acaba (amb l'espera configurada a sota), obre la porta; sempre demana mantenir premut per confirmar. \"Previsualitzar\": en enviar es genera l'\u00e0udio tal com el rebria la porta (no s'envia res al porter) i es mostra un enlla\u00e7 per reproduir-lo aqu\u00ed.",
         "data": {
           "label": "Etiqueta del bot\u00f3 (curta)",
           "message": "Missatge (text complet que es diu)",
@@ -112,21 +112,27 @@
           "open_delay": "Espera abans d'obrir",
           "hold": "Mantenir premut per confirmar",
           "remove": "Treure aquesta opci\u00f3",
-          "listen": "Escoltar a (previsualitzaci\u00f3, opcional)"
+          "listen": "Escoltar a (reproductor, opcional)",
+          "preview": "Previsualitzar (reproduir aqu\u00ed al navegador)"
         },
         "data_description": {
           "open_door": "Diu el missatge i, quan acaba (amb l'espera configurada), obre la porta.",
           "open_delay": "Despr\u00e9s del missatge, abans d'obrir (0-5 s): el soroll del pany taparia el final del missatge.",
           "hold": "Sempre activat a les opcions que obren la porta.",
-          "listen": "Un reproductor: en enviar s'hi reprodueix el missatge, tal com el rebria la porta, i tornes a aquest formulari."
+          "listen": "Reprodueix tamb\u00e9 la previsualitzaci\u00f3 en un reproductor (un altaveu, o aquest navegador amb browser_mod). Deixa-ho buit per desar.",
+          "preview": "En enviar es genera l'\u00e0udio tal com el rebria la porta (no s'envia res al porter) i es mostra un enlla\u00e7 per reproduir-lo aqu\u00ed; despr\u00e9s tornes a aquest formulari."
         }
       },
       "quick_presets": {
         "title": "Missatges predefinits",
         "description": "Marca els que vulguis afegir ({free} places lliures). Despr\u00e9s s'obre cadascun per revisar o canviar l'etiqueta del bot\u00f3 i el text que diu. \ud83d\udd0a\ud83d\udeaa: diu el missatge i, quan acaba (amb l'espera), obre la porta.",
         "data": {
-          "presets": "Missatges predefinits"
+          "presets": "Missatges predefinits per afegir"
         }
+      },
+      "quick_preview": {
+        "title": "Previsualitzaci\u00f3",
+        "description": "Missatge: \"{message}\" ({seconds} s, tal com el rebria la porta).\n\n**[\u25b6 Reproduir la previsualitzaci\u00f3]({link})** (l'enlla\u00e7 val 10 minuts)\n\nEnvia per tornar al formulari i confirmar o canviar el text."
       }
     },
     "abort": {
@@ -137,7 +143,7 @@
     "error": {
       "none_picked": "Marca almenys un missatge.",
       "too_many": "S\u00f3n m\u00e9s que les places lliures: treu abans una opci\u00f3 r\u00e0pida o marca'n menys.",
-      "preview_failed": "No s'ha pogut reproduir la previsualitzaci\u00f3 (revisa el reproductor i el text a veu)."
+      "preview_failed": "No s'ha pogut generar la previsualitzaci\u00f3 (revisa el text a veu)."
     }
   },
   "selector": {

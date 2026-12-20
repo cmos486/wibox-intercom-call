@@ -36,6 +36,9 @@ class Doorbell(context: Context) {
         }
     }
 
+    /** Keeps a package Home Assistant has just sent when asked (not a ring); its doorbell, or null if unreadable. */
+    fun store(pkg: String): CameraConfig? = (open(pkg, remember = true) as? Result.Found)?.config
+
     private fun packagesIn(intent: Intent?): List<String> {
         val extras = intent?.extras ?: return emptyList()
         return (listOf(EXTRA_PACKAGE) + (1..MAX_SENT).map { "$EXTRA_PACKAGE$it" }).mapNotNull { extras.getString(it) }

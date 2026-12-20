@@ -145,8 +145,9 @@
     <string name="home_hint">Send a message to the door without opening the video: the intercom\'s bus is busy only while the message plays.</string>
     <string name="view_and_talk">View and talk</string>
     <string name="open_door">Open door</string>
-    <string name="preview_message">Preview the message</string>
-    <string name="preview_playing">Playing \u201c%1$s\u201d on this phone\u2026</string>
-    <string name="preview_failed">The preview could not be played</string>
     <string name="update_integration_door">Update the integration in Home Assistant to use this button</string>
+    <string name="open_section">When the app is opened</string>
+    <string name="open_direct">Direct call</string>
+    <string name="open_messages">Messages screen (no video)</string>
+    <string name="open_help">Opened by hand (not by a ring): straight into the call with video and audio, or a screen with Open door and the message buttons where nothing streams (a message holds the intercom\'s bus only while it plays).</string>
 </resources>

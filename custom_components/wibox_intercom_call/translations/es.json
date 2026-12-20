@@ -52,7 +52,7 @@
       },
       "quick": {
         "title": "Opciones r\u00e1pidas",
-        "description": "Atajos en las pantallas de timbre, llamada y principal (hasta {max}), adem\u00e1s del bot\u00f3n fijo Abrir puerta. Cada mensaje muestra la etiqueta de su bot\u00f3n y, entre comillas, el texto completo que dice. \ud83d\udd0a dice un mensaje, \ud83d\udd0a\ud83d\udeaa lo dice y luego abre la puerta. Elige uno para cambiarlo, o a\u00f1ade mensajes predefinidos (varios a la vez), un mensaje propio o una acci\u00f3n.",
+        "description": "Atajos en las pantallas de timbre, llamada y principal (hasta {max}), adem\u00e1s del bot\u00f3n fijo Abrir puerta. Cada mensaje muestra la etiqueta de su bot\u00f3n y, entre comillas, el texto completo que dice. \ud83d\udd0a dice un mensaje, \ud83d\udd0a\ud83d\udeaa lo dice y luego abre la puerta. Para o\u00edr un mensaje antes de guardarlo, \u00e1brelo (o a\u00f1\u00e1delo) y marca \"Previsualizar\" dentro de su formulario: puedes reproducirlo aqu\u00ed en el navegador, o en un reproductor con \"Escuchar en\". Elige uno para cambiarlo, o a\u00f1ade mensajes predefinidos (varios a la vez), un mensaje propio o una acci\u00f3n.",
         "data": {
           "slot": "Opci\u00f3n"
         }
@@ -103,7 +103,7 @@
       },
       "quick_message": {
         "title": "Mensaje en la puerta",
-        "description": "Bot\u00f3n: **{label}**\nDice: \"{message}\"\n\nLa etiqueta del bot\u00f3n es corta; el mensaje es el texto completo que se dice por el altavoz del portero (15 s como m\u00e1ximo; el bus del portero queda ocupado mientras suena). Con \"Mensaje + abrir puerta\", dice el mensaje y, cuando termina (con la espera configurada abajo), abre la puerta; siempre pide mantener pulsado para confirmar. \"Escuchar en\" reproduce el mensaje en un reproductor al enviar, sin usar el portero, y vuelve aqu\u00ed.",
+        "description": "Bot\u00f3n: **{label}**\nDice: \"{message}\"\n\nLa etiqueta del bot\u00f3n es corta; el mensaje es el texto completo que se dice por el altavoz del portero (15 s como m\u00e1ximo; el bus del portero queda ocupado mientras suena). Con \"Mensaje + abrir puerta\", dice el mensaje y, cuando termina (con la espera configurada abajo), abre la puerta; siempre pide mantener pulsado para confirmar. \"Previsualizar\": al enviar se genera el audio tal como lo recibir\u00eda la puerta (no se env\u00eda nada al portero) y se muestra un enlace para reproducirlo aqu\u00ed.",
         "data": {
           "label": "Etiqueta del bot\u00f3n (corta)",
           "message": "Mensaje (texto completo que se dice)",
@@ -112,21 +112,27 @@
           "open_delay": "Espera antes de abrir",
           "hold": "Mantener pulsado para confirmar",
           "remove": "Quitar esta opci\u00f3n",
-          "listen": "Escuchar en (previsualizaci\u00f3n, opcional)"
+          "listen": "Escuchar en (reproductor, opcional)",
+          "preview": "Previsualizar (reproducir aqu\u00ed en el navegador)"
         },
         "data_description": {
           "open_door": "Dice el mensaje y, cuando termina (con la espera configurada), abre la puerta.",
           "open_delay": "Tras el mensaje, antes de abrir (0-5 s): el ruido de la cerradura tapar\u00eda el final del mensaje.",
           "hold": "Siempre activado en las opciones que abren la puerta.",
-          "listen": "Un reproductor: al enviar se reproduce ah\u00ed el mensaje, tal como lo recibir\u00eda la puerta, y vuelves a este formulario."
+          "listen": "Reproduce tambi\u00e9n la previsualizaci\u00f3n en un reproductor (un altavoz, o este navegador con browser_mod). D\u00e9jalo vac\u00edo para guardar.",
+          "preview": "Al enviar se genera el audio tal como lo recibir\u00eda la puerta (no se env\u00eda nada al portero) y se muestra un enlace para reproducirlo aqu\u00ed; despu\u00e9s vuelves a este formulario."
         }
       },
       "quick_presets": {
         "title": "Mensajes predefinidos",
         "description": "Marca los que quieras a\u00f1adir ({free} plazas libres). Despu\u00e9s se abre cada uno para revisar o cambiar la etiqueta del bot\u00f3n y el texto que dice. \ud83d\udd0a\ud83d\udeaa: dice el mensaje y, cuando termina (con la espera), abre la puerta.",
         "data": {
-          "presets": "Mensajes predefinidos"
+          "presets": "Mensajes predefinidos para a\u00f1adir"
         }
+      },
+      "quick_preview": {
+        "title": "Previsualizaci\u00f3n",
+        "description": "Mensaje: \"{message}\" ({seconds} s, tal como lo recibir\u00eda la puerta).\n\n**[\u25b6 Reproducir la previsualizaci\u00f3n]({link})** (el enlace vale 10 minutos)\n\nEnv\u00eda para volver al formulario y confirmar o cambiar el texto."
       }
     },
     "abort": {
@@ -137,7 +143,7 @@
     "error": {
       "none_picked": "Marca al menos un mensaje.",
       "too_many": "Son m\u00e1s que las plazas libres: quita antes una opci\u00f3n r\u00e1pida o marca menos.",
-      "preview_failed": "No se pudo reproducir la previsualizaci\u00f3n (revisa el reproductor y el texto a voz)."
+      "preview_failed": "No se pudo generar la previsualizaci\u00f3n (revisa el texto a voz)."
     }
   },
   "selector": {

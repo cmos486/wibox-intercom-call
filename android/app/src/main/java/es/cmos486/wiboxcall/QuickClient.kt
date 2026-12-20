@@ -31,15 +31,11 @@ object QuickClient {
         return result
     }
 
-    /** What message option [optionId] says, as a WAV made by Home Assistant (the intercom is not used). Null on failure. Blocking. */
-    fun preview(config: CameraConfig, optionId: Int): ByteArray? {
-        val (result, body) = send(config, "preview", readSeconds = 40) { it.put("button", optionId) }
+    /** The intercom's current package (quick options, name...), still sealed, or null. Blocking. */
+    fun config(config: CameraConfig): String? {
+        val (result, body) = send(config, "config", readSeconds = 10) { }
         if (result !is Result.Sent) return null
-        val key = KeyVault.get(config.phoneId) ?: return null
-        return runCatching {
-            val wav = JSONObject(String(Sealed.open(key, JSONObject(body).getString("sealed")), Charsets.UTF_8)).getString("wav")
-            java.util.Base64.getDecoder().decode(wav)
-        }.getOrNull()
+        return runCatching { JSONObject(body).getString("package") }.getOrNull()
     }
 
     /** This phone answered the ring: Home Assistant tells the other phones to stop. Blocking. */

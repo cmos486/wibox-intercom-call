@@ -394,3 +394,18 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   MediaPlayer as media. Long press on message chips; hold-to-confirm chips cannot use a long press (holding confirms),
   so the main screen's list also has a play button per message. The ring and call screens use the long press only
   (no room).
+
+## Direct call, previews in the browser, options fetched by the app (v0.3.3)
+
+- **Opening by hand**: straight into the call (as before v0.3.1); the messages screen is a local app setting, off by
+  default. Alternative: a setting in Home Assistant. Reason: it is a preference of each phone.
+- **Preview in the browser**: a form checkbox, then a step whose description holds a markdown link signed with Home
+  Assistant's `async_sign_path` (10 minutes) to a view that needs login or that signature. Alternatives: an
+  unauthenticated random link like the go2rtc one (no signature), or an inline player (config flow forms cannot
+  embed one). Reason: the browser opens a WAV link natively, and the link is useless after a few minutes.
+- **"Listen on" no longer kept filled** after a preview: kept, every submit would preview again instead of saving.
+- **App preview removed** (asked for), with the integration's `preview` message.
+- **Fresh options**: sealed message `config` answered with the same sealed package a ring carries (ring false); the
+  app stores it and redraws the buttons if quick options, name or the open door flag changed. Asked at opening and
+  when coming back to the foreground, at most once per 5 s. Alternative: push from Home Assistant on each change
+  (needs a notification per phone). Reason: no notification, works with the existing channel.

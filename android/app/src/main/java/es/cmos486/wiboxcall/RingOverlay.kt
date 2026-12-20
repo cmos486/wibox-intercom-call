@@ -143,9 +143,9 @@ class RingOverlay(context: Context) : FrameLayout(context) {
         doorSlot.visibility = if (chip == null) View.GONE else View.VISIBLE
     }
 
-    fun setQuick(options: List<QuickOption>, preview: ((QuickOption) -> Unit)?, press: (QuickOption, QuickChip) -> Unit) {
+    fun setQuick(options: List<QuickOption>, press: (QuickOption, QuickChip) -> Unit) {
         quickPress = press
-        popup.rows.set(options, preview) { option, chip ->
+        popup.rows.set(options) { option, chip ->
             press(option, chip)
             popup.postDelayed({ popup.hide() }, 900)  // long enough to see it was taken
         }

@@ -231,20 +231,24 @@ A message option speaks the message and, with **Message + open the door**, opens
 ended, after **Wait before opening** (default 1 s, 0-5 s: the lock's noise would otherwise cover the end of the
 message). Options that open the door always need hold to confirm.
 
-**Messages without a call**: when the app is opened by hand (not by a ring) on an intercom that has message options,
-it shows its main screen: the message buttons and "View and talk". Nothing streams there (no video, no WebRTC): a
-message holds the intercom's bus only while it plays. "View and talk" starts the call as before. Without message
-options the app opens straight into the call, as before.
+**Opening the app by hand** (not from a ring) goes straight into the call (video and audio), with the fixed
+"Open door" button and the quick options (messages, message + open the door, actions). In the app's Settings, "When
+the app is opened" can be changed to **Messages screen (no video)**: "Open door", the message buttons and "View and
+talk", with nothing streaming (a message holds the intercom's bus only while it plays).
 
-**Previews (the intercom is not used)**:
+The app asks Home Assistant for the intercom's current quick options, name and open door button (over the sealed
+channel) whenever it opens or comes back to the foreground: changes in Configure need no ring and no
+`send_doorbells`.
 
-- `wibox_intercom_call.preview_message` (`media_player`, and `message` or `media`, optional `tts_engine`) makes the
-  same audio as `play_message` (same text to speech, same cut at 15 s, 8 kHz) and plays it on that media player.
-- In the form of a message option, **Listen on** (a media player, optional): submitting plays the message there and
-  brings the form back with what you typed, to confirm it or change it. Leave it empty to save.
-- In the app: a long press on a message button plays it on the phone itself (Home Assistant makes the audio and
-  sends it over the sealed channel). Message buttons that need hold to confirm (those that open the door) have no
-  long press, so the main screen also has a play button beside each message.
+**Previews (the intercom is not used, nothing goes to go2rtc)**:
+
+- In the form of each message option, tick **Preview**: submitting makes the same audio as `play_message` (same text
+  to speech, same cut at 15 s) and shows a step with a signed link (valid 10 minutes) to play it in the browser you
+  are configuring with. Submitting that step brings back the form with what you typed, to confirm or change it.
+- **Listen on** (a media player, optional) also plays the preview there: a speaker, or a browser with
+  [browser_mod](https://github.com/thomasloven/hass-browser_mod), which makes a browser a media player.
+- The action `wibox_intercom_call.preview_message` (`media_player`, and `message` or `media`, optional `tts_engine`)
+  does the same on a media player from scripts.
 
 Remember: `play_message` and every message option hold the intercom's bus (VDS line) while the message plays.
 

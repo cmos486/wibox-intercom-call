@@ -144,8 +144,9 @@
     <string name="home_hint">Env\u00eda un mensaje a la puerta sin abrir el v\u00eddeo: el bus del portero solo se ocupa mientras suena el mensaje.</string>
     <string name="view_and_talk">Ver y hablar</string>
     <string name="open_door">Abrir puerta</string>
-    <string name="preview_message">Escuchar el mensaje</string>
-    <string name="preview_playing">Reproduciendo \u201c%1$s\u201d en este m\u00f3vil\u2026</string>
-    <string name="preview_failed">No se pudo reproducir la previsualizaci\u00f3n</string>
     <string name="update_integration_door">Actualiza la integraci\u00f3n en Home Assistant para usar este bot\u00f3n</string>
+    <string name="open_section">Al abrir la app</string>
+    <string name="open_direct">Llamada directa</string>
+    <string name="open_messages">Pantalla de mensajes (sin v\u00eddeo)</string>
+    <string name="open_help">Al abrirla a mano (no por un timbrazo): directa a la llamada con v\u00eddeo y audio, o una pantalla con Abrir puerta y los botones de mensaje sin v\u00eddeo (un mensaje solo ocupa el bus del portero mientras suena).</string>
 </resources>

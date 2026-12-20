@@ -251,6 +251,8 @@ async def test_listen_on_previews_and_comes_back(hass: HomeAssistant) -> None:
     preview.assert_awaited_once_with(hass, "media_player.kitchen", "Hola, ahora bajo.")
     assert result["step_id"] == "quick_message" and len(entry.options["quick_options"]) == 1  # not saved yet
     assert result["description_placeholders"] == {"label": "Hola", "message": "Hola, ahora bajo."}
+    defaults = {str(k): k.default() for k in result["data_schema"].schema if k.default is not vol.UNDEFINED}
+    assert "listen" not in defaults  # empty again: the next submit saves
     result = await hass.config_entries.options.async_configure(result["flow_id"], typed)
     assert entry.options["quick_options"][1]["message"] == "Hola, ahora bajo."
 
@@ -349,21 +351,74 @@ async def test_the_fixed_open_door_button(hass: HomeAssistant, hass_client_no_au
     assert presses[0].data["entity_id"] == OPEN
 
 
-async def test_the_phone_gets_a_preview_and_the_intercom_is_not_used(hass: HomeAssistant, hass_client_no_auth, aioclient_mock) -> None:
-    from custom_components.wibox_intercom_call import app_channel
 
-    entry, _calls, keys = await _paired(hass, quick_options=[{"id": 1, "label": "Bajo", "icon": "bell", "hold": False, "message": "Ahora bajo.", "open_door": False, "open_delay": 1.0}])
-    with patch.object(app_channel, "async_preview_audio", AsyncMock(return_value=b"RIFFwav")) as preview:
-        client = await hass_client_no_auth()
-        resp = await _post(hass, client, "mobile_app_phone", keys, type="preview", doorbell=entry.entry_id, button=1)
-        body = await resp.json()
-    preview.assert_awaited_once_with(hass, "Ahora bajo.")
-    import base64
+async def test_the_app_asks_for_the_current_options(hass: HomeAssistant, hass_client_no_auth) -> None:
+    """Changed in Configure, known by the phone at its next start: no ring and no send_doorbells needed."""
+    entry, _calls, keys = await _paired(hass)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "quick_options": [
+        {"id": 1, "label": "Bajo", "icon": "bell", "hold": False, "message": "Ahora bajo.", "open_door": False, "open_delay": 1.0}]})
+    await hass.async_block_till_done()
+    client = await hass_client_no_auth()
+    resp = await _post(hass, client, "mobile_app_phone", keys, type="config", doorbell=entry.entry_id)
+    body = await resp.json()
+    package = json.loads(open_package(keys["mobile_app_phone"][1], body["package"]))
+    assert package["ring"] is False and package["openDoor"] is True and package["doorbell"] == entry.entry_id
+    assert package["buttons"] == [{"id": 1, "label": "Bajo", "icon": "bell", "hold": False, "msg": True, "door": False}]
+    resp = await _post(hass, client, "mobile_app_phone", keys, type="preview", doorbell=entry.entry_id, button=1)
+    assert resp.status == 404  # the app's preview of v0.3.2 is gone
 
-    assert base64.b64decode(_open(keys, "mobile_app_phone", body["sealed"])["wav"]) == b"RIFFwav"
-    assert not aioclient_mock.mock_calls  # nothing to go2rtc
-    resp = await _post(hass, client, "mobile_app_phone", keys, type="preview", doorbell=entry.entry_id, button=9)
-    assert resp.status == 404
+
+async def test_preview_in_the_browser_then_back_to_the_form(hass: HomeAssistant, hass_client_no_auth, aioclient_mock) -> None:
+    from custom_components.wibox_intercom_call import backchannel
+
+    entry, _calls, _keys = await _paired(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "quick"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"slot": "new_message"})
+    typed = {"label": "Hola", "message": "Hola, ahora bajo.", "icon": "bell", "open_door": False, "open_delay": 1.0, "hold": False}
+    wav = b"RIFF" + bytes(40) + bytes(16000)
+    with patch.object(backchannel, "async_preview_audio", AsyncMock(return_value=wav)) as made:
+        result = await hass.config_entries.options.async_configure(result["flow_id"], {**typed, "preview": True})
+    made.assert_awaited_once_with(hass, "Hola, ahora bajo.", None, None)
+    assert result["step_id"] == "quick_preview" and result["description_placeholders"]["seconds"] == "1.0"
+    link = result["description_placeholders"]["link"]
+    assert link.startswith("/api/wibox_intercom_call/preview/") and "authSig=" in link
+    assert len(entry.options["quick_options"]) == 1 and not aioclient_mock.mock_calls  # nothing saved, nothing to go2rtc
+    # The browser plays it with the signed link alone, no login.
+    client = await hass_client_no_auth()
+    resp = await client.get(link)
+    assert resp.status == 200 and await resp.read() == wav
+    assert (await client.get(link.split("?")[0])).status == 401  # without the signature: refused
+    # Back to the form with what was typed; then it is saved.
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "quick_message"
+    defaults = {str(k): k.default() for k in result["data_schema"].schema if k.default is not vol.UNDEFINED}
+    assert defaults["label"] == "Hola" and defaults["message"] == "Hola, ahora bajo." and defaults["preview"] is False
+    result = await hass.config_entries.options.async_configure(result["flow_id"], typed)
+    assert entry.options["quick_options"][1]["message"] == "Hola, ahora bajo."
+
+
+async def test_every_form_field_is_translated(hass: HomeAssistant) -> None:
+    """The fields of the quick option forms have their label in English, Spanish and Catalan."""
+    from homeassistant.helpers.translation import async_get_translations
+
+    entry, _calls, _keys = await _paired(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "quick"})
+    steps = {"quick": [str(k) for k in result["data_schema"].schema]}
+    nxt = await hass.config_entries.options.async_configure(result["flow_id"], {"slot": "presets"})
+    steps["quick_presets"] = [str(k) for k in nxt["data_schema"].schema]
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "quick"})
+    nxt = await hass.config_entries.options.async_configure(result["flow_id"], {"slot": "new_message"})
+    steps["quick_message"] = [str(k) for k in nxt["data_schema"].schema]
+    assert "preview" in steps["quick_message"] and "listen" in steps["quick_message"]
+    for language in ("en", "es", "ca"):
+        texts = await async_get_translations(hass, language, "options", [DOMAIN])
+        for step, fields in steps.items():
+            for field in fields:
+                assert texts.get(f"component.{DOMAIN}.options.step.{step}.data.{field}"), (language, step, field)
+        assert texts[f"component.{DOMAIN}.options.step.quick_preview.description"].count("{link}") == 1
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")

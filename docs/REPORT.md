@@ -309,3 +309,28 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
     seen in dumpsys); holding "Abrir puerta" sent `open_door`.
 - **Not tested**: the upgrade migration on your Home Assistant; "Listen on" with a real media player and real text
   to speech; the open door button with the real WiBox.
+
+## v0.3.3: direct call again, previews in the browser, options fetched by the app
+
+- Opening the app by hand goes straight into the call again (with the fixed Open door button and the quick options);
+  the messages screen without video is an app setting ("When the app is opened": Direct call, the default / Messages
+  screen (no video)).
+- The app's message preview (play button, long press) and its sealed `preview` message are removed.
+- Configure: "Preview" in the message form shows a step with a signed link (authSig, 10 minutes) to the WAV, for the
+  browser; "Listen on" kept (documented with browser_mod). The quick options header says where previews are.
+- New sealed message `config`: the app fetches the intercom's package when it opens and when it comes back to the
+  foreground.
+- The "listen" and "presets" labels: Home Assistant's translation loader returns them in en/es/ca for every field of
+  the quick forms (new test). If a browser still shows raw names after updating, it is the browser's cached
+  translations: reload the page (Ctrl+F5) after restarting Home Assistant.
+- **Tested** (no WiBox, no production Home Assistant, no phone):
+  - 71 integration tests (new: preview step with a signed link that plays without login and is refused without the
+    signature, back to the form with the typed values, nothing saved and nothing to go2rtc; "Listen on" empty again
+    after a preview; every quick form field translated in three languages; the `config` message returns the current
+    options; `preview` from the app now refused);
+  - 43 app unit tests and the debug build;
+  - on an Android emulator against a fake Home Assistant: opened by hand it went straight into the call with "Abrir
+    puerta" and three message buttons, already the ones the fake Home Assistant answered to `config` (new name and a
+    new option); with "Messages screen (no video)" chosen in Settings it showed that screen; after changing the
+    options in the fake Home Assistant, going home and back showed the new ones (one `config` request).
+- **Not tested**: the preview link in a real browser against a real Home Assistant, browser_mod.

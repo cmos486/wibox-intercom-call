@@ -71,6 +71,8 @@ class CallActivity : Activity() {
     private lateinit var emptyButton: Button
     private lateinit var emptyChoices: LinearLayout
     private var currentConfig: CameraConfig? = null
+    private var lastRefresh = -10_000L
+    private var homeConfig: CameraConfig? = null  // the main screen (messages, no video) is shown for it
     private lateinit var strip: LinearLayout
     private lateinit var signal: SignalBars
     private lateinit var micIcon: ImageView
@@ -708,10 +710,9 @@ class CallActivity : Activity() {
     /** The quick options of this intercom, on the ring screen and on the call screen. */
     private fun setQuick(config: CameraConfig) {
         val press = { option: QuickOption, chip: QuickChip -> pressQuick(config, option, chip) }
-        val preview = { option: QuickOption -> previewMessage(config, option) }
-        quickRow.set(config.quick, preview, press)
+        quickRow.set(config.quick, press)
         quickRow.visibility = if (config.quick.isEmpty()) View.GONE else View.VISIBLE
-        ringOverlay.setQuick(config.quick, preview, press)
+        ringOverlay.setQuick(config.quick, press)
         doorSlot.removeAllViews()
         doorChip(config)?.let { doorSlot.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
         doorSlot.visibility = if (config.openDoor) View.VISIBLE else View.GONE
@@ -740,18 +741,6 @@ class CallActivity : Activity() {
                     QuickClient.Result.NoChannel -> Banner.show(this, getString(R.string.quick_no_channel))
                     is QuickClient.Result.Failed -> Banner.show(this, if (result.reason == "Home Assistant has nothing for this") getString(R.string.update_integration_door) else result.reason)
                 }
-            }
-        }.start()
-    }
-
-    /** Plays a message option on this phone: Home Assistant makes the audio, the intercom is not used. */
-    private fun previewMessage(config: CameraConfig, option: QuickOption) {
-        Banner.show(this, getString(R.string.preview_playing, option.label))
-        Thread {
-            val wav = QuickClient.preview(config, option.id)
-            runOnUiThread {
-                if (wav == null) { Banner.show(this, getString(R.string.preview_failed)); return@runOnUiThread }
-                runCatching { PreviewPlayer.play(this, wav) }.onFailure { Banner.show(this, getString(R.string.preview_failed)) }
             }
         }.start()
     }
@@ -911,6 +900,8 @@ class CallActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        // Back in the foreground: the options may have been changed in Configure meanwhile.
+        if (!ringing) (homeConfig ?: currentConfig)?.let { refreshConfig(it) }
         if (endedInBackground && ended && !ringing) { mark("screen back: calling again"); reconnect() }
     }
 
@@ -923,27 +914,54 @@ class CallActivity : Activity() {
             is Doorbell.Result.Choose -> { showChooser(found.cameras); return }
             Doorbell.Result.None -> { showNoCamera(getString(R.string.not_configured)); return }
         }
-        // Opened by hand (not by a ring) on an intercom with message options: the main screen, with no video and no
-        // WebRTC, so a message can be sent to the door without holding the bus. "View and talk" starts the call.
-        val opensHome = !resolved.let { it is Doorbell.Result.Found && it.fromIntent } && !intent.getBooleanExtra("test_ring", false)
-        if (opensHome && !ringing && config.quick.any { it.message }) { showHome(config); return }
+        // Opened by hand (not by a ring): straight into the call, unless Settings says "Messages screen (no video)":
+        // then the main screen, with no video and no WebRTC, where a message holds the bus only while it plays.
+        val byHand = !resolved.let { it is Doorbell.Result.Found && it.fromIntent } && !intent.getBooleanExtra("test_ring", false)
+        if (byHand) refreshConfig(config)
+        if (byHand && !ringing && OpenSettings(this).messagesScreen && config.quick.any { it.message }) { showHome(config); return }
         startCall(resolved, config)
+    }
+
+    /**
+     * Asks Home Assistant for the intercom's current package (quick options, name, open door...) over the sealed
+     * channel, keeps it, and shows the changes: what was changed in Configure is known without a ring.
+     */
+    private fun refreshConfig(config: CameraConfig) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRefresh < 5000) return  // opening fires several of these at once
+        lastRefresh = now
+        Thread {
+            val pkg = QuickClient.config(config) ?: return@Thread
+            val fresh = Doorbell(this).store(pkg) ?: return@Thread
+            runOnUiThread {
+                if (isFinishing || ringing || fresh.id != config.id) return@runOnUiThread
+                val shown = homeConfig ?: currentConfig ?: return@runOnUiThread
+                if (shown.id != fresh.id || (shown.quick == fresh.quick && shown.name == fresh.name && shown.openDoor == fresh.openDoor)) return@runOnUiThread
+                mark("options updated from Home Assistant")
+                if (homeConfig != null) { showHome(fresh); return@runOnUiThread }
+                currentConfig = fresh
+                title.text = fresh.name
+                setQuick(fresh)
+            }
+        }.start()
     }
 
     /** The main screen of an intercom: its name, the message options, and a button to view and talk. Nothing streams. */
     private fun showHome(config: CameraConfig) {
+        homeConfig = config
         showEmpty(R.drawable.ic_speaker, getString(R.string.home_hint), getString(R.string.view_and_talk)) { startCall(null, config) }
         title.text = config.name
         emptyImage.visibility = View.GONE  // room for the door button and four messages
         doorChip(config)?.let { emptyChoices.addView(it, Ui.lp(context = this, bottom = 16)) }
         emptyChoices.addView(Ui.text(this, getString(R.string.home_messages), 15f, Ui.MUTED, bold = true), Ui.lp(context = this, bottom = 8))
         val row = QuickRow(this, vertical = true)
-        row.set(config.quick.filter { it.message }, { option -> previewMessage(config, option) }) { option, chip -> pressQuick(config, option, chip) }
+        row.set(config.quick.filter { it.message }) { option, chip -> pressQuick(config, option, chip) }
         emptyChoices.addView(row, Ui.lp(context = this, bottom = 16))
         mark("main screen: no stream")
     }
 
     private fun startCall(resolved: Doorbell.Result?, config: CameraConfig) {
+        homeConfig = null
         title.text = config.name
         audioRetried = false
         ended = false; endedInBackground = false
@@ -1094,7 +1112,6 @@ class CallActivity : Activity() {
         window.decorView.removeCallbacks(ringTimeout)
         window.decorView.removeCallbacks(pollAnswered)
         window.decorView.removeCallbacks(pollDescription)
-        PreviewPlayer.stop()
         window.decorView.removeCallbacks(networkGrace)
         ringPlayer?.stop()
         timer.removeCallbacks(tick); disconnect(); super.onDestroy()

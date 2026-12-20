@@ -39,7 +39,7 @@ from .const import (
     RING_MODES,
 )
 from .crypto import pairing_code
-from .backchannel import async_preview_message
+from .backchannel import async_preview_message, async_signed_preview
 from .quick import (
     DEFAULT_OPEN_DELAY,
     OPEN_DELAY_RANGE,
@@ -188,6 +188,9 @@ class WiboxCallOptionsFlow(OptionsFlow):
         self._preset: dict[str, Any] | None = None  # a ready-made option to fill a new one with
         self._queue: list[dict[str, Any]] = []  # ready-made messages ticked together, still to be shown
         self._added: list[dict[str, Any]] = []  # ...and those already confirmed
+        self._draft: dict[str, Any] | None = None  # what was typed in a message form, kept while previewing
+        self._preview_link = ""
+        self._preview_seconds = 0.0
         self._options: dict[str, Any] | None = None  # options changed during pairing, saved when the flow ends
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -329,12 +332,24 @@ class WiboxCallOptionsFlow(OptionsFlow):
             option = message_option(user_input["label"].strip(), user_input["message"].strip(), open_door, float(user_input.get("open_delay", DEFAULT_OPEN_DELAY)), user_input["icon"])
             if not open_door:
                 option["hold"] = bool(user_input.get("hold", False))
-            if listen := user_input.get("listen"):
-                try:
-                    await async_preview_message(self.hass, listen, option["message"])
-                except Exception:  # noqa: BLE001 - say so in the form
-                    errors["listen"] = "preview_failed"
-                current = {**option, "listen": listen}
+            listen = user_input.get("listen")
+            if user_input.get("preview") or listen:
+                # A preview: nothing saved, the form comes back with what was typed.
+                self._draft = dict(option)
+                if listen:
+                    try:
+                        await async_preview_message(self.hass, listen, option["message"])
+                    except Exception:  # noqa: BLE001 - say so in the form
+                        errors["listen"] = "preview_failed"
+                if user_input.get("preview") and not errors:
+                    try:
+                        self._preview_link, seconds = await async_signed_preview(self.hass, option["message"])
+                    except Exception:  # noqa: BLE001
+                        errors["preview"] = "preview_failed"
+                    else:
+                        self._preview_seconds = seconds
+                        return await self.async_step_quick_preview()
+                current = self._draft
             elif self._queue:
                 self._queue.pop(0)
                 self._added.append(option)
@@ -350,6 +365,17 @@ class WiboxCallOptionsFlow(OptionsFlow):
                 return self._save_quick([o for o in options if o["id"] != option_id] + [{"id": option_id, **option}])
         return self.async_show_form(step_id="quick_message", data_schema=self._message_schema(current, can_open, self._slot is not None), errors=errors,
                                     description_placeholders=self._placeholders(current))
+
+    async def async_step_quick_preview(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The preview, to play in this browser (a signed link for a few minutes); submitting goes back to the form."""
+        if user_input is not None:
+            can_open = bool(self.config_entry.data.get(CONF_OPEN_DOOR))
+            current = self._draft or {}
+            return self.async_show_form(step_id="quick_message", data_schema=self._message_schema(current, can_open, self._slot is not None),
+                                        description_placeholders=self._placeholders(current))
+        return self.async_show_form(step_id="quick_preview", data_schema=vol.Schema({}), description_placeholders={
+            "link": self._preview_link, "seconds": f"{self._preview_seconds:.1f}", "message": (self._draft or {}).get("message", ""),
+        })
 
     def _placeholders(self, option: dict[str, Any]) -> dict[str, str]:
         return {"label": option.get("label", "") or "-", "message": option.get("message", "") or "-"}
@@ -368,8 +394,9 @@ class WiboxCallOptionsFlow(OptionsFlow):
                 selector.NumberSelectorConfig(min=OPEN_DELAY_RANGE[0], max=OPEN_DELAY_RANGE[1], step=0.5, unit_of_measurement="s", mode=selector.NumberSelectorMode.SLIDER)
             )
         fields[vol.Required("hold", default=bool(current.get("hold", False)))] = bool
-        listen = {"suggested_value": current["listen"]} if current.get("listen") else None
-        fields[vol.Optional("listen", description=listen)] = selector.EntitySelector(selector.EntitySelectorConfig(domain="media_player"))
+        fields[vol.Optional("preview", default=False)] = bool
+        # Empty each time: kept filled, every submit would preview again instead of saving.
+        fields[vol.Optional("listen")] = selector.EntitySelector(selector.EntitySelectorConfig(domain="media_player"))
         if editing:
             fields[vol.Optional("remove", default=False)] = bool
         return vol.Schema(fields)

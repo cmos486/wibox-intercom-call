@@ -42,6 +42,25 @@ class SettingsActivity : Activity() {
             addView(Ui.button(this@SettingsActivity, getString(R.string.history_title), Ui.Kind.TONAL) {
                 startActivity(Intent(this@SettingsActivity, HistoryActivity::class.java))
             }, Ui.lp(context = this@SettingsActivity, top = 10))
+            addView(Ui.text(this@SettingsActivity, getString(R.string.open_section), 14f, Ui.MUTED, bold = true).apply { setPadding(dp(4), dp(24), 0, dp(8)) })
+            addView(Ui.card(this@SettingsActivity) {
+                val group = android.widget.RadioGroup(this@SettingsActivity)
+                val direct = android.view.View.generateViewId()
+                val messages = android.view.View.generateViewId()
+                for ((id, label) in listOf(direct to R.string.open_direct, messages to R.string.open_messages)) {
+                    group.addView(android.widget.RadioButton(this@SettingsActivity).apply {
+                        this.id = id
+                        text = getString(label)
+                        setTextColor(Ui.TEXT)
+                        textSize = 16f
+                        buttonTintList = android.content.res.ColorStateList.valueOf(Ui.PRIMARY)
+                    })
+                }
+                group.check(if (OpenSettings(this@SettingsActivity).messagesScreen) messages else direct)
+                group.setOnCheckedChangeListener { _, id -> OpenSettings(this@SettingsActivity).messagesScreen = id == messages }
+                addView(group)
+                addView(Ui.text(this@SettingsActivity, getString(R.string.open_help), 13f, Ui.MUTED).apply { setPadding(dp(6), dp(2), 0, 0) })
+            })
             addView(Ui.text(this@SettingsActivity, getString(R.string.talk_section), 14f, Ui.MUTED, bold = true).apply { setPadding(dp(4), dp(24), 0, dp(8)) })
             addView(Ui.card(this@SettingsActivity) {
                 addView(android.widget.CheckBox(this@SettingsActivity).apply {

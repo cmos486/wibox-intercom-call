@@ -136,10 +136,6 @@ async def async_open_door(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-def option_by_id(entry: ConfigEntry, option_id: int) -> dict[str, Any] | None:
-    return next((o for o in options_of(entry) if o["id"] == option_id), None)
-
-
 def options_of(entry: ConfigEntry) -> list[dict[str, Any]]:
     return list(entry.options.get(CONF_QUICK, []))
 
