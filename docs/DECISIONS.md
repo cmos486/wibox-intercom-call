@@ -409,3 +409,18 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   app stores it and redraws the buttons if quick options, name or the open door flag changed. Asked at opening and
   when coming back to the foreground, at most once per 5 s. Alternative: push from Home Assistant on each change
   (needs a notification per phone). Reason: no notification, works with the existing channel.
+
+## Preview link, preview page, message audio (v0.3.4)
+
+- **Preview link**: an HTML `<a target="_blank" rel="noopener">` built by the integration as the `{link}` placeholder.
+  Reproduced cause: the frontend's router catches same-host links. Alternatives: an absolute URL (still same host:
+  still caught), escaping underscores or a path without them (not the cause), an autolink (same router). Reason: a
+  target makes the browser open it, verified with the real frontend.
+- **Preview page**: a signed HTML page with `<audio controls autoplay>` and a separately signed WAV served inline.
+  Alternative: only `Content-Disposition: inline` on the WAV (some browsers still download a WAV). Reason: always
+  heard in the browser.
+- **Audio processing**: ffmpeg for tempo (atempo, keeps pitch), band 300-3400 Hz, resample to 8 kHz and a gentle
+  compressor; then in Python: trim the edges' silence, peak to -3 dBFS, margins, repeat, 15 s cut; then ffmpeg to
+  A-law. Alternatives: loudnorm (two passes for accuracy, resamples to 192 kHz) or alimiter (peak not exact). Reason:
+  an exact peak without clipping, simple to test. The engine's own speed option is preferred when it exists.
+- **Repeat** skipped (said once) when twice would not fit in 15 s, rather than cutting the second one.

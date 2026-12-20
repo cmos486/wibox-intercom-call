@@ -42,12 +42,15 @@
           "frigate_url": "Adre\u00e7a de Frigate (opcional)",
           "frigate_camera": "Nom de la c\u00e0mera a Frigate",
           "live_ring": "V\u00eddeo en directe mentre sona",
-          "max_call_seconds": "Durada m\u00e0xima de trucada (segons)"
+          "max_call_seconds": "Durada m\u00e0xima de trucada (segons)",
+          "voice_speed": "Velocitat de la veu dels missatges",
+          "message_repeat": "Dir cada missatge"
         },
         "data_description": {
           "live_ring": "Apagat: el m\u00f2bil que sona mostra nom\u00e9s la foto i la videotrucada comen\u00e7a en respondre. Enc\u00e8s: v\u00eddeo en directe mentre sona. Av\u00eds: amb el firmware wibox-media un visor de v\u00eddeo pot ocupar la l\u00ednia del bus del porter i impedir respondre des del monitor f\u00edsic de casa.",
           "ring_mode": "Per a 'Obrir l'app' i 'Tots dos', a cada m\u00f2bil: Configuraci\u00f3 d'Android > Aplicacions > Home Assistant > Mostra sobre altres apps ha d'estar perm\u00e8s.",
-          "max_call_seconds": "L\u2019app penja passat aquest temps (avisa 10 segons abans i permet un \u00abContinua\u00bb), perqu\u00e8 una trucada oblidada no ocupi el bus del porter. Deixa-la 30 segons per sota de rtsp_intercom_line_max_seconds del firmware (180 per defecte, d\u2019aqu\u00ed 150)."
+          "max_call_seconds": "L\u2019app penja passat aquest temps (avisa 10 segons abans i permet un \u00abContinua\u00bb), perqu\u00e8 una trucada oblidada no ocupi el bus del porter. Deixa-la 30 segons per sota de rtsp_intercom_line_max_seconds del firmware (180 per defecte, d\u2019aqu\u00ed 150).",
+          "voice_speed": "M\u00e9s lenta que la del text a veu s'ent\u00e9n millor per l'altaveu del porter (per defecte 0,8x). Fa servir l'opci\u00f3 de velocitat del motor si en t\u00e9; si no, alenteix l'\u00e0udio mantenint el to."
         }
       },
       "quick": {
@@ -132,7 +135,7 @@
       },
       "quick_preview": {
         "title": "Previsualitzaci\u00f3",
-        "description": "Missatge: \"{message}\" ({seconds} s, tal com el rebria la porta).\n\n**[\u25b6 Reproduir la previsualitzaci\u00f3]({link})** (l'enlla\u00e7 val 10 minuts)\n\nEnvia per tornar al formulari i confirmar o canviar el text."
+        "description": "Missatge: \"{message}\" ({seconds} s, tal com el rebria la porta).\n\n{link}\n\nL'enlla\u00e7 obre una p\u00e0gina que el reprodueix i val 10 minuts. Envia per tornar al formulari i confirmar o canviar el text."
       }
     },
     "abort": {
@@ -163,6 +166,12 @@
         "bell": "Timbre",
         "power": "Engegada",
         "garage": "Garatge"
+      }
+    },
+    "message_repeat": {
+      "options": {
+        "1": "Un cop",
+        "2": "Dos cops (0,7 s entre ells, si caben en 15 s)"
       }
     }
   },

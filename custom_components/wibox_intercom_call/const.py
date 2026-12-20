@@ -55,3 +55,9 @@ DESCRIPTION_POLL = 3  # seconds between the app's questions for a late descripti
 
 SIGNAL_PATH = "/api/webrtc/ws"  # AlexxIT/WebRTC proxy to go2rtc /api/ws
 SYSTEM_USER_NAME = "WiBox Intercom Call"
+
+CONF_VOICE_SPEED = "voice_speed"
+DEFAULT_VOICE_SPEED = 0.8  # messages slower than the engine's own speed: clearer on the intercom's loudspeaker
+VOICE_SPEED_RANGE = (0.6, 1.2)
+CONF_REPEAT = "message_repeat"
+DEFAULT_REPEAT = 1  # 1 or 2 (twice with 0.7 s between, if both fit in 15 s)

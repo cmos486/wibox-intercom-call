@@ -15,7 +15,7 @@ import voluptuous as vol
 
 from .answered import current_ring, describe, find_ring, forget, mark_answered, mark_missed
 from .app_channel import async_setup_app_channel
-from .backchannel import MessageView, PreviewView, async_play_message, async_preview_message
+from .backchannel import MessageView, PreviewView, async_play_message, async_preview_message, voice_settings
 from .quick import without_default_open_door
 from .history import MAX_DESCRIPTION, History, history
 from .const import (
@@ -95,11 +95,14 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         entries = chosen_entries(call)
         if len(entries) > 1:
             raise ServiceValidationError("Several intercoms: say which one (intercom)")
-        seconds = await async_play_message(hass, entries[0].data[CONF_CAMERA], call.data.get("message"), call.data.get("media"), call.data.get("tts_engine"))
+        seconds = await async_play_message(hass, entries[0].data[CONF_CAMERA], call.data.get("message"), call.data.get("media"), call.data.get("tts_engine"),
+                                           voice=voice_settings(entries[0]))
         return {"seconds": round(seconds, 1)}
 
     async def handle_preview_message(call: ServiceCall) -> ServiceResponse:
-        seconds = await async_preview_message(hass, call.data["media_player"], call.data.get("message"), call.data.get("media"), call.data.get("tts_engine"))
+        entries = hass.config_entries.async_loaded_entries(DOMAIN)
+        seconds = await async_preview_message(hass, call.data["media_player"], call.data.get("message"), call.data.get("media"), call.data.get("tts_engine"),
+                                              voice=voice_settings(entries[0] if entries else None))
         return {"seconds": round(seconds, 1)}
 
     hass.services.async_register(

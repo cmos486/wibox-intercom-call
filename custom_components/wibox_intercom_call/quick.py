@@ -191,12 +191,12 @@ async def async_run(hass: HomeAssistant, entry: ConfigEntry, option_id: int) -> 
 async def async_run_message(hass: HomeAssistant, entry: ConfigEntry, option: dict[str, Any]) -> None:
     """The message at the door; then, if the option says so, the wait and the door. The door never opens before the
     message has ended: play_message returns when the audio is over."""
-    from .backchannel import async_play_message  # noqa: PLC0415 - only for message options
+    from .backchannel import async_play_message, voice_settings  # noqa: PLC0415 - only for message options
 
     door = entry.data.get(CONF_OPEN_DOOR)
     if option.get("open_door") and not door:
         raise HomeAssistantError("This intercom has no open door button")
-    await async_play_message(hass, entry.data[CONF_CAMERA], message=option["message"])
+    await async_play_message(hass, entry.data[CONF_CAMERA], message=option["message"], voice=voice_settings(entry))
     if option.get("open_door"):
         await asyncio.sleep(float(option.get("open_delay", DEFAULT_OPEN_DELAY)))
         await hass.services.async_call("button", "press", {"entity_id": door}, blocking=True, context=Context())

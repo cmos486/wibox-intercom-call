@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: pip install aiortc websockets
+      - run: pip install aiortc websockets playwright==1.66.1 && python -m playwright install --with-deps chromium
       - name: Start Home Assistant, AlexxIT/WebRTC and go2rtc
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -63,11 +63,15 @@ jobs:
             wibox_canary:
             tts:
               - platform: wibox_canary
+            event:
+              - platform: wibox_canary
         run: bash ci/env/up.sh
       - name: Canary (signed URL from the integration, signalling_check.py)
         run: python ci/canary/call_canary.py "$WORK"
       - name: Canary (play_message to a fake camera's ONVIF backchannel)
         run: python ci/canary/backchannel_canary.py "$WORK"
+      - name: Canary (message preview link in the real frontend, Playwright)
+        run: python ci/canary/preview_canary.py "$WORK"
       - name: Failure reason
         id: reason
         if: failure()

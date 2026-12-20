@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -12,6 +14,11 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er, 
 from homeassistant.util import slugify
 
 from .const import (
+    CONF_REPEAT,
+    CONF_VOICE_SPEED,
+    DEFAULT_REPEAT,
+    DEFAULT_VOICE_SPEED,
+    VOICE_SPEED_RANGE,
     CONF_CAMERA,
     CONF_DOOR_SENSOR,
     CONF_EVENT,
@@ -39,7 +46,7 @@ from .const import (
     RING_MODES,
 )
 from .crypto import pairing_code
-from .backchannel import async_preview_message, async_signed_preview
+from .backchannel import async_preview_message, async_signed_preview, voice_settings
 from .quick import (
     DEFAULT_OPEN_DELAY,
     OPEN_DELAY_RANGE,
@@ -205,6 +212,8 @@ class WiboxCallOptionsFlow(OptionsFlow):
             data.update(user_input)
             data[CONF_RING_TIMEOUT] = int(user_input[CONF_RING_TIMEOUT])
             data[CONF_MAX_CALL] = int(user_input.get(CONF_MAX_CALL, DEFAULT_MAX_CALL))
+            data[CONF_VOICE_SPEED] = round(float(user_input.get(CONF_VOICE_SPEED, DEFAULT_VOICE_SPEED)), 2)
+            data[CONF_REPEAT] = int(user_input.get(CONF_REPEAT, DEFAULT_REPEAT))
             if data.get(CONF_FRIGATE_URL):
                 data[CONF_FRIGATE_URL] = normalize_url(data[CONF_FRIGATE_URL])
             return self.async_create_entry(data={k: v for k, v in data.items() if v not in ("", None)})
@@ -222,6 +231,12 @@ class WiboxCallOptionsFlow(OptionsFlow):
                     selector.NumberSelectorConfig(min=MAX_CALL_RANGE[0], max=MAX_CALL_RANGE[1], step=10, unit_of_measurement="s", mode=selector.NumberSelectorMode.BOX)
                 ),
                 vol.Required(CONF_LIVE_RING, default=options.get(CONF_LIVE_RING, False)): bool,
+                vol.Required(CONF_VOICE_SPEED, default=float(options.get(CONF_VOICE_SPEED, DEFAULT_VOICE_SPEED))): selector.NumberSelector(
+                    selector.NumberSelectorConfig(min=VOICE_SPEED_RANGE[0], max=VOICE_SPEED_RANGE[1], step=0.05, unit_of_measurement="x", mode=selector.NumberSelectorMode.SLIDER)
+                ),
+                vol.Required(CONF_REPEAT, default=str(options.get(CONF_REPEAT, DEFAULT_REPEAT))): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=["1", "2"], translation_key="message_repeat", mode=selector.SelectSelectorMode.LIST)
+                ),
                 vol.Required(CONF_ICE, default=options.get(CONF_ICE, DEFAULT_ICE)): str,
                 vol.Optional(CONF_SNAPSHOT, description={"suggested_value": options.get(CONF_SNAPSHOT)}): entity("image"),
                 vol.Optional(CONF_FRIGATE_URL, description={"suggested_value": options.get(CONF_FRIGATE_URL, "")}): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.URL)),
@@ -338,12 +353,12 @@ class WiboxCallOptionsFlow(OptionsFlow):
                 self._draft = dict(option)
                 if listen:
                     try:
-                        await async_preview_message(self.hass, listen, option["message"])
+                        await async_preview_message(self.hass, listen, option["message"], voice=voice_settings(self.config_entry))
                     except Exception:  # noqa: BLE001 - say so in the form
                         errors["listen"] = "preview_failed"
                 if user_input.get("preview") and not errors:
                     try:
-                        self._preview_link, seconds = await async_signed_preview(self.hass, option["message"])
+                        self._preview_link, seconds = await async_signed_preview(self.hass, option["message"], voice=voice_settings(self.config_entry))
                     except Exception:  # noqa: BLE001
                         errors["preview"] = "preview_failed"
                     else:
@@ -374,7 +389,9 @@ class WiboxCallOptionsFlow(OptionsFlow):
             return self.async_show_form(step_id="quick_message", data_schema=self._message_schema(current, can_open, self._slot is not None),
                                         description_placeholders=self._placeholders(current))
         return self.async_show_form(step_id="quick_preview", data_schema=vol.Schema({}), description_placeholders={
-            "link": self._preview_link, "seconds": f"{self._preview_seconds:.1f}", "message": (self._draft or {}).get("message", ""),
+            # An HTML link opening a new tab: a markdown link to this same host is caught by the frontend's router,
+            # which drops the path and keeps only the query (seen with the real frontend, ci/canary/preview_canary.py).
+            "link": f'<a href="{html.escape(self._preview_link)}" target="_blank" rel="noopener">\u25b6 {html.escape(text(self.hass, "play_preview"))}</a>', "seconds": f"{self._preview_seconds:.1f}", "message": (self._draft or {}).get("message", ""),
         })
 
     def _placeholders(self, option: dict[str, Any]) -> dict[str, str]:

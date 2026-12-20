@@ -42,12 +42,15 @@
           "frigate_url": "Direcci\u00f3n de Frigate (opcional)",
           "frigate_camera": "Nombre de la c\u00e1mara en Frigate",
           "live_ring": "V\u00eddeo en directo mientras suena",
-          "max_call_seconds": "Duraci\u00f3n m\u00e1xima de llamada (segundos)"
+          "max_call_seconds": "Duraci\u00f3n m\u00e1xima de llamada (segundos)",
+          "voice_speed": "Velocidad de la voz de los mensajes",
+          "message_repeat": "Decir cada mensaje"
         },
         "data_description": {
           "live_ring": "Apagado: el m\u00f3vil que suena muestra solo la foto y la videollamada empieza al contestar. Encendido: v\u00eddeo en directo mientras suena. Aviso: con el firmware wibox-media un visor de v\u00eddeo puede ocupar la l\u00ednea del bus del portero e impedir contestar desde el monitor f\u00edsico de casa.",
           "ring_mode": "Para 'Abrir la app' y 'Ambos', en cada m\u00f3vil: Ajustes de Android > Aplicaciones > Home Assistant > Mostrar sobre otras apps debe estar permitido.",
-          "max_call_seconds": "La app cuelga pasado este tiempo (avisa 10 segundos antes y permite un \u00abSeguir\u00bb), para que una llamada olvidada no ocupe el bus del portero. D\u00e9jala 30 segundos por debajo de rtsp_intercom_line_max_seconds del firmware (180 por defecto, de ah\u00ed 150)."
+          "max_call_seconds": "La app cuelga pasado este tiempo (avisa 10 segundos antes y permite un \u00abSeguir\u00bb), para que una llamada olvidada no ocupe el bus del portero. D\u00e9jala 30 segundos por debajo de rtsp_intercom_line_max_seconds del firmware (180 por defecto, de ah\u00ed 150).",
+          "voice_speed": "M\u00e1s lenta que la del texto a voz se entiende mejor por el altavoz del portero (por defecto 0,8x). Usa la opci\u00f3n de velocidad del motor si la tiene; si no, ralentiza el audio manteniendo el tono."
         }
       },
       "quick": {
@@ -132,7 +135,7 @@
       },
       "quick_preview": {
         "title": "Previsualizaci\u00f3n",
-        "description": "Mensaje: \"{message}\" ({seconds} s, tal como lo recibir\u00eda la puerta).\n\n**[\u25b6 Reproducir la previsualizaci\u00f3n]({link})** (el enlace vale 10 minutos)\n\nEnv\u00eda para volver al formulario y confirmar o cambiar el texto."
+        "description": "Mensaje: \"{message}\" ({seconds} s, tal como lo recibir\u00eda la puerta).\n\n{link}\n\nEl enlace abre una p\u00e1gina que lo reproduce y vale 10 minutos. Env\u00eda para volver al formulario y confirmar o cambiar el texto."
       }
     },
     "abort": {
@@ -163,6 +166,12 @@
         "bell": "Timbre",
         "power": "Encendido",
         "garage": "Garaje"
+      }
+    },
+    "message_repeat": {
+      "options": {
+        "1": "Una vez",
+        "2": "Dos veces (0,7 s entre ellas, si caben en 15 s)"
       }
     }
   },

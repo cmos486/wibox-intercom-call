@@ -242,13 +242,26 @@ channel) whenever it opens or comes back to the foreground: changes in Configure
 
 **Previews (the intercom is not used, nothing goes to go2rtc)**:
 
-- In the form of each message option, tick **Preview**: submitting makes the same audio as `play_message` (same text
-  to speech, same cut at 15 s) and shows a step with a signed link (valid 10 minutes) to play it in the browser you
-  are configuring with. Submitting that step brings back the form with what you typed, to confirm or change it.
+- In the form of each message option, tick **Preview**: submitting makes the same audio as `play_message` (same
+  processing, below) and shows a step with a signed link (valid 10 minutes) that opens, in a new tab, a small page
+  playing it in the browser you are configuring with. Submitting that step brings back the form with what you typed,
+  to confirm or change it.
 - **Listen on** (a media player, optional) also plays the preview there: a speaker, or a browser with
   [browser_mod](https://github.com/thomasloven/hass-browser_mod), which makes a browser a media player.
 - The action `wibox_intercom_call.preview_message` (`media_player`, and `message` or `media`, optional `tts_engine`)
   does the same on a media player from scripts.
+
+**How messages sound** (the same for `play_message`, message options and every preview):
+
+- **Voice speed** (Configure > Phones and settings, default 0.8x, 0.6-1.2): if the text to speech engine has a speed
+  option (`speed`, or Piper-style `length_scale`) it is used; otherwise the audio is slowed down with ffmpeg keeping
+  the pitch. Piper through Wyoming has no speed option in Home Assistant, so it is slowed down by ffmpeg.
+- Voice band 300-3400 Hz before going down to 8 kHz, a gentle compressor, then the peak normalised to -3 dBFS (no
+  clipping).
+- 0.4 s of silence before the voice (so the intercom's line opens its audio without eating the start) and 0.2 s
+  after. The door of a "message + open the door" option opens after all of it (and the wait).
+- **Say each message**: once (default) or twice with 0.7 s between, only if both fit in 15 s.
+- Always at most 15 s.
 
 Remember: `play_message` and every message option hold the intercom's bus (VDS line) while the message plays.
 

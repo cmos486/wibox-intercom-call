@@ -334,3 +334,27 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
     new option); with "Messages screen (no video)" chosen in Settings it showed that screen; after changing the
     options in the fake Home Assistant, going home and back showed the new ones (one `config` request).
 - **Not tested**: the preview link in a real browser against a real Home Assistant, browser_mod.
+
+## v0.3.4: preview link fixed, preview page, message audio quality
+
+- **Preview link bug reproduced** with Home Assistant's real frontend (2026.12.3, canary Docker + Playwright): the
+  href in the page was right (`/api/wibox_intercom_call/preview/<token>.wav?authSig=...`), but clicking it went to
+  `/home/dashboard?authSig=...`: the frontend's router catches clicks on links to its own host and, not knowing the
+  path, falls back to the default dashboard keeping only the query. The underscores were not the cause. A link with
+  `target="_blank"` is left to the browser; translations cannot hold HTML (`Translation error: INVALID_TAG`), so the
+  whole `<a>` is the `{link}` placeholder, its text translated by the integration.
+- The link now opens a minimal page (signed, 10 minutes) with `<audio controls autoplay>` loading the WAV (signed,
+  `Content-Disposition: inline`).
+- Message audio: voice speed option (default 0.8x), voice band, compressor, -3 dBFS peak, 0.4 s / 0.2 s margins,
+  repeat once or twice; the same for play_message, options and previews.
+- **Tested**:
+  - 74 integration tests (new: a 0.45 s full-scale "voice" with 50 ms lead, like Piper's "Ahora bajo.", comes out
+    with at least 0.51 s of voice at 0.8x, peak <= -2 dBFS and above -4.4 dBFS, 0.4 s of silence first and 0.2 s at
+    the end; a quiet voice is raised; repeat adds the voice again after 0.7 s and is skipped when it would pass 15 s;
+    an engine with a speed option is asked for it and ffmpeg is not used to slow it; the preview page and inline WAV
+    with and without signature);
+  - canary locally (Docker, Home Assistant 2026.12.3, real frontend, Chromium): the preview canary (new, in CI too)
+    clicks the link, a new tab opens the page, its audio element loads a 2.1 s WAV (200 audio/wav inline) and plays;
+    the configuring page does not move. The backchannel canary still passes (2.05 s received for a 2.12 s message,
+    20 s file cut at 14.98 s).
+- **Not tested**: with real Piper and the real intercom (how the slower, normalised voice sounds at the door).

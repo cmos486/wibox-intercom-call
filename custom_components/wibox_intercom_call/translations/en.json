@@ -42,12 +42,15 @@
           "frigate_url": "Frigate address (optional)",
           "frigate_camera": "Camera name in Frigate",
           "live_ring": "Live video while ringing",
-          "max_call_seconds": "Maximum call length (seconds)"
+          "max_call_seconds": "Maximum call length (seconds)",
+          "voice_speed": "Voice speed of messages",
+          "message_repeat": "Say each message"
         },
         "data_description": {
           "live_ring": "Off: the ringing phone shows only the snapshot, and the video call starts when you answer. On: live video while it rings. Warning: with the wibox-media firmware a video viewer can hold the intercom bus line, which may stop the indoor monitor from answering the call.",
           "ring_mode": "For 'Open the app' and 'Both', on each phone: Android Settings > Apps > Home Assistant > Display over other apps must be allowed.",
-          "max_call_seconds": "The app hangs up after this long (with a warning 10 seconds before and one 'Keep going'), so a forgotten call does not hold the intercom bus. Keep it 30 seconds under the firmware's rtsp_intercom_line_max_seconds (180 by default, hence 150)."
+          "max_call_seconds": "The app hangs up after this long (with a warning 10 seconds before and one 'Keep going'), so a forgotten call does not hold the intercom bus. Keep it 30 seconds under the firmware's rtsp_intercom_line_max_seconds (180 by default, hence 150).",
+          "voice_speed": "Slower than the text to speech's own speed is clearer on the intercom's loudspeaker (default 0.8x). Uses the engine's speed option when it has one, otherwise slows the audio down keeping the pitch."
         }
       },
       "quick": {
@@ -132,7 +135,7 @@
       },
       "quick_preview": {
         "title": "Preview",
-        "description": "Message: \"{message}\" ({seconds} s, as the door would get it).\n\n**[\u25b6 Play the preview]({link})** (the link works for 10 minutes)\n\nSubmit to go back to the form, confirm the text or change it."
+        "description": "Message: \"{message}\" ({seconds} s, exactly as the door would get it).\n\n{link}\n\nThe link opens a page that plays it and works for 10 minutes. Submit to go back to the form, confirm the text or change it."
       }
     },
     "abort": {
@@ -163,6 +166,12 @@
         "bell": "Bell",
         "power": "Power",
         "garage": "Garage"
+      }
+    },
+    "message_repeat": {
+      "options": {
+        "1": "Once",
+        "2": "Twice (0.7 s between, if both fit in 15 s)"
       }
     }
   },

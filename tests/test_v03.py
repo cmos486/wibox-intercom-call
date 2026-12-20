@@ -139,21 +139,103 @@ async def test_the_last_ring_comes_back_after_a_restart(hass: HomeAssistant, has
 # --- Recorded messages ---
 
 
+async def _tone(seconds: float, rate: int = 22050, volume: float = 1.0, lead: float = 0.05) -> bytes:
+    """A stand-in for text to speech: `lead` s of silence then a full-scale tone, like Piper's "Ahora bajo." (~0.45 s,
+    peaks at 32256, voice from 50 ms)."""
+    import asyncio
+
+    proc = await asyncio.create_subprocess_exec(
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"anullsrc=r={rate}:cl=mono:d={lead}", "-f", "lavfi", "-i",
+        f"sine=frequency=700:sample_rate={rate}:duration={seconds}", "-filter_complex", f"[1]volume={volume}[t];[0][t]concat=n=2:v=0:a=1",
+        "-c:a", "pcm_s16le", "-f", "wav", "pipe:1", stdout=asyncio.subprocess.PIPE)
+    out, _ = await proc.communicate()
+    return out
+
+
+async def _decode(wav: bytes) -> list[int]:
+    """The door's A-law audio back to 16-bit samples, to measure it."""
+    import asyncio
+    from array import array
+
+    proc = await asyncio.create_subprocess_exec("ffmpeg", "-v", "error", "-i", "pipe:0", "-f", "s16le", "-c:a", "pcm_s16le", "pipe:1",
+                                                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
+    out, _ = await proc.communicate(wav)
+    return list(array("h", out))
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+async def test_a_short_message_is_slower_louder_safe_and_has_margins(hass: HomeAssistant) -> None:
+    import math
+
+    from custom_components.wibox_intercom_call import backchannel
+
+    with patch.object(backchannel, "async_tts_audio", AsyncMock(return_value=await _tone(0.45))):
+        wav = await backchannel.async_message_audio(hass, "Ahora bajo.", None, None)  # default voice: 0.8x, once
+    assert wav[:4] == b"RIFF" and int.from_bytes(wav[20:22], "little") == 6 and int.from_bytes(wav[24:28], "little") == 8000
+    samples = await _decode(wav)
+    loud = [i for i, v in enumerate(samples) if abs(v) > 328]
+    voice = (loud[-1] - loud[0]) / 8000
+    assert voice >= 0.45 / 0.8 - 0.05  # slowed down: at least ~0.56 s of voice for 0.45 s of text to speech
+    peak = max(abs(v) for v in samples)
+    assert 20 * math.log10(peak / 32768) <= -2.0 and peak > 32768 * 0.6  # normalised near -3 dBFS, never clipped
+    assert loud[0] / 8000 >= 0.38 and all(abs(v) < 100 for v in samples[:3000])  # 0.4 s of silence first
+    assert (len(samples) - loud[-1]) / 8000 >= 0.18  # and 0.2 s at the end
+    assert abs(backchannel.wav_seconds(wav) - len(samples) / 8000) < 0.01  # the end of the audio (door timing) includes the margins
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+async def test_a_quiet_message_is_raised_and_repeat_respects_15_s(hass: HomeAssistant) -> None:
+    from custom_components.wibox_intercom_call import backchannel
+
+    with patch.object(backchannel, "async_tts_audio", AsyncMock(return_value=await _tone(1.0, volume=0.05))):
+        once = await backchannel.async_message_audio(hass, "x", None, None, {"speed": 1.0, "repeat": 1})
+        twice = await backchannel.async_message_audio(hass, "x", None, None, {"speed": 1.0, "repeat": 2})
+    assert max(abs(v) for v in await _decode(once)) > 32768 * 0.6  # a quiet voice is brought up to about -3 dBFS
+    assert abs(backchannel.wav_seconds(twice) - backchannel.wav_seconds(once) - 1.7) < 0.1  # voice again after 0.7 s
+    with patch.object(backchannel, "async_tts_audio", AsyncMock(return_value=await _tone(9.0))):
+        long_twice = await backchannel.async_message_audio(hass, "x", None, None, {"speed": 1.0, "repeat": 2})
+    assert 9.0 <= backchannel.wav_seconds(long_twice) <= 10.0  # twice would not fit in 15 s: said once
+
+
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
 async def test_any_audio_becomes_short_pcma(hass: HomeAssistant, tmp_path) -> None:
-    from custom_components.wibox_intercom_call.backchannel import async_convert, wav_seconds
-
     import asyncio
+
+    from custom_components.wibox_intercom_call import backchannel
 
     src = tmp_path / "long.wav"
     proc = await asyncio.create_subprocess_exec("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=20", "-ac", "2", str(src))
     await proc.wait()
-    wav = await async_convert(hass, str(src), limit=15)
+    hass.config.allowlist_external_dirs = {str(tmp_path)}
+    wav = await backchannel.async_message_audio(hass, None, str(src), None)
     assert wav[:4] == b"RIFF" and int.from_bytes(wav[20:22], "little") == 6  # format 6 = A-law
     assert int.from_bytes(wav[22:24], "little") == 1 and int.from_bytes(wav[24:28], "little") == 8000
-    assert 14.5 <= wav_seconds(wav) <= 15.1
+    assert 14.9 <= backchannel.wav_seconds(wav) <= 15.01
     with pytest.raises(HomeAssistantError):
-        await async_convert(hass, None, b"not audio")
+        await backchannel.async_message_audio(hass, None, None, None) if False else await backchannel.async_voice_pcm(hass, None, b"not audio", 1.0)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+async def test_the_engine_slows_down_when_it_can(hass: HomeAssistant) -> None:
+    """An engine with a speed option is asked for it (no atempo); one without is slowed down by ffmpeg."""
+    from custom_components.wibox_intercom_call import backchannel
+
+    tone = await _tone(0.5)
+    calls = []
+
+    async def tts(hass_, message, engine, options=None):
+        calls.append(options)
+        return tone
+
+    with patch.object(backchannel, "async_tts_audio", tts), patch.object(backchannel, "tts_speed_options", return_value={"length_scale": 1.25}), \
+         patch.object(backchannel, "async_voice_pcm", wraps=backchannel.async_voice_pcm) as pcm:
+        await backchannel.async_message_audio(hass, "x", None, None, {"speed": 0.8, "repeat": 1})
+    assert calls == [{"length_scale": 1.25}] and pcm.call_args.args[3] == 1.0
+    calls.clear()
+    with patch.object(backchannel, "async_tts_audio", tts), patch.object(backchannel, "tts_speed_options", return_value=None), \
+         patch.object(backchannel, "async_voice_pcm", wraps=backchannel.async_voice_pcm) as pcm:
+        await backchannel.async_message_audio(hass, "x", None, None, {"speed": 0.8, "repeat": 1})
+    assert calls == [None] and pcm.call_args.args[3] == 0.8
 
 
 async def test_a_message_goes_to_the_cameras_backchannel_through_go2rtc(hass: HomeAssistant, aioclient_mock, hass_client_no_auth) -> None:
@@ -164,14 +246,14 @@ async def test_a_message_goes_to_the_cameras_backchannel_through_go2rtc(hass: Ho
     aioclient_mock.patch("http://go2rtc.local:1984/api/streams", text="")
     aioclient_mock.post("http://go2rtc.local:1984/api/streams", json={})
     wav = b"RIFF" + b"\0" * 40 + b"\xd5" * 16000  # 2 s of A-law silence
-    with patch.object(backchannel, "async_convert", AsyncMock(return_value=wav)) as convert, \
+    with patch.object(backchannel, "async_message_audio", AsyncMock(return_value=wav)) as convert, \
          patch.object(backchannel, "async_tts_audio", AsyncMock(return_value=b"mp3")) as tts, \
          patch("homeassistant.components.camera.async_get_stream_source", AsyncMock(return_value="rtsp://192.0.2.10:8554/live")), \
          patch.object(backchannel.asyncio, "sleep", AsyncMock()) as sleep:
         answer = await hass.services.async_call(DOMAIN, "play_message", {"message": "Ahora bajo", "tts_engine": "tts.piper"}, blocking=True, return_response=True)
     assert answer == {"seconds": 2.0}
-    tts.assert_awaited_once_with(hass, "Ahora bajo", "tts.piper")
-    convert.assert_awaited_once()
+    convert.assert_awaited_once_with(hass, "Ahora bajo", None, "tts.piper", {"speed": 0.8, "repeat": 1})
+    tts.assert_not_awaited()
     sleep.assert_awaited_once_with(2.5)  # until the audio has ended at the door (2 s + the start margin)
     (m1, u1, _d1, _h1), (m2, u2, _d2, _h2) = aioclient_mock.mock_calls
     assert m1 == "PATCH" and u1.query["name"] == CAMERA and u1.query["src"] == "rtsp://192.0.2.10:8554/live"
@@ -248,7 +330,7 @@ async def test_listen_on_previews_and_comes_back(hass: HomeAssistant) -> None:
     typed = {"label": "Hola", "message": "Hola, ahora bajo.", "icon": "bell", "open_door": False, "open_delay": 1.0, "hold": False}
     with patch.object(config_flow, "async_preview_message", AsyncMock(return_value=1.2)) as preview:
         result = await hass.config_entries.options.async_configure(result["flow_id"], {**typed, "listen": "media_player.kitchen"})
-    preview.assert_awaited_once_with(hass, "media_player.kitchen", "Hola, ahora bajo.")
+    preview.assert_awaited_once_with(hass, "media_player.kitchen", "Hola, ahora bajo.", voice={"speed": 0.8, "repeat": 1})
     assert result["step_id"] == "quick_message" and len(entry.options["quick_options"]) == 1  # not saved yet
     assert result["description_placeholders"] == {"label": "Hola", "message": "Hola, ahora bajo."}
     defaults = {str(k): k.default() for k in result["data_schema"].schema if k.default is not vol.UNDEFINED}
@@ -301,8 +383,7 @@ async def test_message_then_wait_then_door(hass: HomeAssistant, hass_client_no_a
     async def press_recorder(call):
         order.append(("door", call.data["entity_id"]))
 
-    with patch.object(backchannel, "async_convert", AsyncMock(return_value=b"RIFF")), \
-         patch.object(backchannel, "async_tts_audio", AsyncMock(return_value=b"mp3")), \
+    with patch.object(backchannel, "async_message_audio", AsyncMock(return_value=b"RIFF")), \
          patch.object(backchannel, "async_play", fake_play), \
          patch("asyncio.sleep", fake_sleep):
         hass.services.async_register("button", "press", press_recorder)
@@ -379,16 +460,28 @@ async def test_preview_in_the_browser_then_back_to_the_form(hass: HomeAssistant,
     wav = b"RIFF" + bytes(40) + bytes(16000)
     with patch.object(backchannel, "async_preview_audio", AsyncMock(return_value=wav)) as made:
         result = await hass.config_entries.options.async_configure(result["flow_id"], {**typed, "preview": True})
-    made.assert_awaited_once_with(hass, "Hola, ahora bajo.", None, None)
+    made.assert_awaited_once_with(hass, "Hola, ahora bajo.", None, None, {"speed": 0.8, "repeat": 1})
     assert result["step_id"] == "quick_preview" and result["description_placeholders"]["seconds"] == "1.0"
-    link = result["description_placeholders"]["link"]
-    assert link.startswith("/api/wibox_intercom_call/preview/") and "authSig=" in link
+    anchor = result["description_placeholders"]["link"]
+    # An HTML link to a new tab (the frontend's router would catch a markdown link to this host and lose its path).
+    assert anchor.startswith('<a href="/api/wibox_intercom_call/preview/') and 'target="_blank"' in anchor
+    import html as html_mod
+    import re
+
+    link = html_mod.unescape(re.search(r'href="([^"]+)"', anchor).group(1))
+    assert "authSig=" in link and ".wav" not in link
     assert len(entry.options["quick_options"]) == 1 and not aioclient_mock.mock_calls  # nothing saved, nothing to go2rtc
     # The browser plays it with the signed link alone, no login.
     client = await hass_client_no_auth()
     resp = await client.get(link)
-    assert resp.status == 200 and await resp.read() == wav
+    page = await resp.text()
+    assert resp.status == 200 and resp.content_type == "text/html" and "<audio controls autoplay" in page
+    wav_link = html_mod.unescape(re.search(r'<audio controls autoplay src="([^"]+)"', page).group(1))
+    resp = await client.get(wav_link)
+    assert resp.status == 200 and await resp.read() == wav and resp.content_type == "audio/wav"
+    assert resp.headers["Content-Disposition"].startswith("inline")  # played, not downloaded
     assert (await client.get(link.split("?")[0])).status == 401  # without the signature: refused
+    assert (await client.get(wav_link.split("?")[0])).status == 401
     # Back to the form with what was typed; then it is saved.
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     assert result["step_id"] == "quick_message"
@@ -435,7 +528,7 @@ async def test_preview_message_plays_the_door_audio_on_a_media_player(hass: Home
     with patch.object(backchannel, "async_tts_audio", AsyncMock(return_value=tts_wav)) as tts, patch.object(backchannel, "async_play") as door:
         answer = await hass.services.async_call(DOMAIN, "preview_message", {"media_player": "media_player.kitchen", "message": "Ahora bajo.", "tts_engine": "tts.piper"},
                                                 blocking=True, return_response=True)
-    tts.assert_awaited_once_with(hass, "Ahora bajo.", "tts.piper")
+    tts.assert_awaited_once_with(hass, "Ahora bajo.", "tts.piper")  # Piper-like engine with no speed option: ffmpeg slows it
     door.assert_not_called()
     assert 14.5 <= answer["seconds"] <= 15.1  # cut at 15 s like at the door
     url = plays[0].data["media_content_id"]
