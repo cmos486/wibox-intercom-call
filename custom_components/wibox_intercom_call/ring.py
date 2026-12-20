@@ -21,6 +21,7 @@ from .const import (
     APP_OPEN_TEST,
     CONF_NAME,
     CONF_NOTIFY,
+    CONF_OPEN_DOOR,
     CONF_PHONE_MODES,
     CONF_RING_MODE,
     CONF_SNAPSHOT,
@@ -76,6 +77,7 @@ def build_package(hass: HomeAssistant, entry: ConfigEntry, ring: bool = False, r
             "ringId": ring_id,
             "liveRing": bool(entry.options.get(CONF_LIVE_RING, False)),
             "maxCall": max_call(entry),
+            "openDoor": bool(entry.data.get(CONF_OPEN_DOOR)),  # the app shows its fixed "Open door" button
             "webrtc": webrtc_view(hass, entry),
             "buttons": public_view(entry),
             "ha": base_url(hass),

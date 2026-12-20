@@ -82,7 +82,7 @@ ring timeout (60 s by default). When one phone answers the others stop ringing.
    phones, not watches, computers or wall tablets). Nothing is hard-coded: when a wibox-media device is found, its
    entities are only pre-filled as suggestions, and any entity of the right kind can be chosen. The camera suggested is
    the one on the WiBox's device, else (usually a Generic Camera playing `rtsp://<wibox-ip>:8554/live`) the one whose
-   stream source points at the WiBox's address, else the only camera named like the WiBox device. An "Open door" quick option (hold to confirm) is added.
+   stream source points at the WiBox's address, else the only camera named like the WiBox device. "Open door" is a fixed button of the app (hold to confirm), not a quick option.
 
 The integration creates a system user "WiBox Intercom Call" (group read-only, never shown in the login screen) whose
 only use is signing the signalling addresses. It is removed with the last intercom.
@@ -136,7 +136,11 @@ app's default is 150): the app always hangs up first, and the firmware stays the
   when you answer. Turning it on gives live video while it rings, but with wibox-media a video viewer can hold the
   intercom bus line and stop the indoor monitor from answering); ICE servers (default `stun:stun.cloudflare.com:3478`); an optional image entity used for the
   snapshot when the camera gives none; optional Frigate address and camera for the recording link in the history.
-- **Quick options**: up to four buttons on the ring and call screens (also when the call screen is opened by hand),
+- **Open door**: a big fixed button (hold to confirm) on the ring, call and main screens of the app, pressing the
+  intercom's open door entity chosen when it was added. It is not a quick option. Upgrading from v0.3.1 or older
+  removes the "Open door" quick option that setup used to add (an action pressing that same entity); your other
+  options stay.
+- **Quick options**: up to four buttons on the ring and call screens, for messages and actions (also when the call screen is opened by hand),
   of two kinds: an **action** (any Home Assistant action, optionally hold to confirm) or a **message** at the door
   (see "Messages through the intercom's loudspeaker"). The phone only knows their label, icon and kind.
 - **Pair a phone**, **Send a test ring**, **Test the automatic opening on a phone** (the phone's Home Assistant app is
@@ -205,10 +209,12 @@ data:
 
 ### Message quick options
 
-Configure > Quick options lists your options and, while there is room (four at most), "+ Action", "+ Message" and
-the ready-made messages. Nothing is set up by itself: pick one, change the label or the text if you like, and save.
-In the list a speaker marks a message and a speaker with a door marks **message + open the door**. Ready-made (in
-the language of Home Assistant: English, Spanish or Catalan):
+Configure > Quick options lists your options and, while there is room (four at most), "+ Ready-made messages",
+"+ Own message" and "+ Action". Each message is listed as its button **label** (short) and, in quotes, the full
+**text** it says, so you can check the text is the one you want. A speaker marks a message and a speaker with a door
+marks **message + open the door**. "Ready-made messages" is a list with tick boxes: tick several (as many as there
+are free places) and each then opens in turn to check or change its label and text. Nothing is set up by itself.
+Ready-made (in the language of Home Assistant: English, Spanish or Catalan):
 
 | | Message (Spanish) | Opens the door |
 |---|---|---|
@@ -229,6 +235,16 @@ message). Options that open the door always need hold to confirm.
 it shows its main screen: the message buttons and "View and talk". Nothing streams there (no video, no WebRTC): a
 message holds the intercom's bus only while it plays. "View and talk" starts the call as before. Without message
 options the app opens straight into the call, as before.
+
+**Previews (the intercom is not used)**:
+
+- `wibox_intercom_call.preview_message` (`media_player`, and `message` or `media`, optional `tts_engine`) makes the
+  same audio as `play_message` (same text to speech, same cut at 15 s, 8 kHz) and plays it on that media player.
+- In the form of a message option, **Listen on** (a media player, optional): submitting plays the message there and
+  brings the form back with what you typed, to confirm it or change it. Leave it empty to save.
+- In the app: a long press on a message button plays it on the phone itself (Home Assistant makes the audio and
+  sends it over the sealed channel). Message buttons that need hold to confirm (those that open the door) have no
+  long press, so the main screen also has a play button beside each message.
 
 Remember: `play_message` and every message option hold the intercom's bus (VDS line) while the message plays.
 

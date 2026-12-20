@@ -287,3 +287,25 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
     channel (Home Assistant unreachable on purpose there, so the app showed "Home Assistant could not be reached").
 - **Pending, with the real intercom**: a message option from the main screen and from a ring; "Le abro" opening the
   door after the message with the 1 s wait (is the end of the message heard?).
+
+## v0.3.2: fixed Open door button, ready-made messages by ticking, previews
+
+- "Open door" is a fixed button (hold to confirm) on the ring, call and main screens, using the intercom's open door
+  entity (new sealed message `open_door`); it is no longer a quick option. On start the integration removes the old
+  "Open door" quick option (an action pressing that entity). New intercoms get no quick option.
+- Configure: ready-made messages with tick boxes (several at once, up to the free places), then a form for each;
+  lists and forms show the button label and the full text apart; "Listen on" previews in a form.
+- `preview_message` and, in the app, a long press (or the play button on the main screen) to hear a message on the
+  phone (new sealed message `preview`, a 16-bit WAV of the door's audio).
+- **Tested** (no WiBox, no production Home Assistant, no phone):
+  - 69 integration tests (new: the old Open door option removed while others stay; the fixed button over the sealed
+    channel; ticking presets, too many refused, each checked in turn; "Listen on" plays and comes back without
+    saving; the eight Spanish texts exactly as agreed; `preview_message` with real ffmpeg: same text to speech call,
+    cut at 15 s, a PCM 8 kHz WAV on the media player and nothing sent to go2rtc; the phone's preview sealed);
+  - 43 app unit tests and the debug build;
+  - on an Android emulator (not a phone) against a local fake Home Assistant: the ring screen shows "Abrir puerta"
+    above "Opciones rapidas"; the main screen shows "Abrir puerta", the messages with a play button each and "View
+    and talk"; the play button sent `preview` and the phone played the WAV as media (AudioAttributes USAGE_MEDIA
+    seen in dumpsys); holding "Abrir puerta" sent `open_door`.
+- **Not tested**: the upgrade migration on your Home Assistant; "Listen on" with a real media player and real text
+  to speech; the open door button with the real WiBox.

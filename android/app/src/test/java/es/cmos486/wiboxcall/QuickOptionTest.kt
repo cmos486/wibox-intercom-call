@@ -18,6 +18,11 @@ class QuickOptionTest {
         assertEquals(listOf(false, false, true, false), config.quick.map { it.door })
     }
 
+    @Test fun theFixedOpenDoorButtonFollowsThePackage() {
+        assertEquals(true, CameraConfig.fromPackageJson("""{"doorbell":"d1","name":"P","openDoor":true}""".toByteArray()).openDoor)
+        assertEquals(false, CameraConfig.fromPackageJson("""{"doorbell":"d1","name":"P"}""".toByteArray()).openDoor)  // older integration
+    }
+
     @Test fun anOlderIntegrationSendsNoKindAndNothingIsAMessage() {
         val config = CameraConfig.fromPackageJson(pkg("""{"id":1,"label":"Open door","icon":"door","hold":true}"""))
         assertEquals(false, config.quick.single().message)

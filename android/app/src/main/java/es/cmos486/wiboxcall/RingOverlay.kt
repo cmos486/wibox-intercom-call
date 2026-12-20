@@ -76,6 +76,8 @@ class RingOverlay(context: Context) : FrameLayout(context) {
     private lateinit var quickButton: android.widget.Button
     private var quickPress: ((QuickOption, QuickChip) -> Unit)? = null
 
+    private val doorSlot = FrameLayout(context).apply { visibility = View.GONE }
+
     /** Where the camera badge goes; the call screen's video is moved over it. */
     val badgeSlot = View(context)
     private var shake: ObjectAnimator? = null
@@ -115,6 +117,7 @@ class RingOverlay(context: Context) : FrameLayout(context) {
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             addView(badgeBox, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = (16 * d).toInt(); bottomMargin = (16 * d).toInt() })
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            addView(doorSlot, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = (12 * d).toInt() })
             addView(quickButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = (20 * d).toInt() })
             addView(answerRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = (8 * d).toInt() })
         }
@@ -133,9 +136,16 @@ class RingOverlay(context: Context) : FrameLayout(context) {
     }
 
     /** The quick options: one button, opening a card with a row for each. Opening it silences the ring. */
-    fun setQuick(options: List<QuickOption>, press: (QuickOption, QuickChip) -> Unit) {
+    /** The fixed "Open door" button (hold to confirm) above the quick options; null hides it. */
+    fun setDoor(chip: QuickChip?) {
+        doorSlot.removeAllViews()
+        if (chip != null) doorSlot.addView(chip, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        doorSlot.visibility = if (chip == null) View.GONE else View.VISIBLE
+    }
+
+    fun setQuick(options: List<QuickOption>, preview: ((QuickOption) -> Unit)?, press: (QuickOption, QuickChip) -> Unit) {
         quickPress = press
-        popup.rows.set(options) { option, chip ->
+        popup.rows.set(options, preview) { option, chip ->
             press(option, chip)
             popup.postDelayed({ popup.hide() }, 900)  // long enough to see it was taken
         }

@@ -6,10 +6,11 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
 from custom_components.wibox_intercom_call.const import DOMAIN
 from custom_components.wibox_intercom_call.crypto import open_package
@@ -204,32 +205,71 @@ async def test_a_message_or_a_file_not_both(hass: HomeAssistant) -> None:
             await hass.services.async_call(DOMAIN, "play_message", data, blocking=True)
 
 
-async def test_ready_made_messages_are_offered_not_set_up(hass: HomeAssistant) -> None:
+async def test_ready_made_messages_ticked_together_then_each_checked(hass: HomeAssistant) -> None:
     entry, _calls, _keys = await _paired(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "quick"})
-    options = result["data_schema"].schema["slot"].config["options"]
-    assert [o["value"] for o in options] == ["1", "new", "new_message"] + [f"preset_{k}" for k in (
-        "coming", "moment", "open", "inside", "mailbox", "signature", "later", "not_interested")]
+    assert [o["value"] for o in result["data_schema"].schema["slot"].config["options"]] == ["1", "presets", "new_message", "new"]
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"slot": "presets"})
+    assert result["step_id"] == "quick_presets"
+    options = result["data_schema"].schema["presets"].config["options"]
     labels = {o["value"]: o["label"] for o in options}
-    # Those that open the door are marked with a speaker and a door, never "Open:" alone.
-    assert labels["preset_open"].startswith("+ \U0001f50a\U0001f6aa ") and labels["preset_inside"].startswith("+ \U0001f50a\U0001f6aa ")
-    assert labels["preset_coming"] == "+ \U0001f50a Coming down"
+    assert list(labels) == ["coming", "moment", "open", "inside", "mailbox", "signature", "later", "not_interested"]
+    # The label and, in quotes, the full text; a speaker and a door for those that open it, never "Open:" alone.
+    assert labels["coming"] == '\U0001f50a Coming down  \u2014  "I\'m coming down."'
+    assert labels["inside"].startswith("\U0001f50a\U0001f6aa Leave it inside")
     assert len(entry.options["quick_options"]) == 1  # nothing added by itself
 
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"slot": "preset_inside"})
-    assert result["step_id"] == "quick_message"
-    defaults = {str(k): k.default() for k in result["data_schema"].schema}
-    assert defaults["open_door"] is True and defaults["open_delay"] == 1.0 and defaults["hold"] is True
-    assert defaults["message"] == "We're not at home. I'll open the door, please leave it inside the entrance. Thank you."
-    # The text can be changed before saving; hold to confirm stays on for one that opens, even if unticked.
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {**defaults, "message": "Le abro, gracias.", "open_delay": 2.5, "hold": False})
-    saved = entry.options["quick_options"][1]
-    assert saved == {"id": 2, "label": "Leave it inside", "icon": "door", "hold": True, "message": "Le abro, gracias.", "open_door": True, "open_delay": 2.5}
+    # Three free places: four ticked is refused.
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"presets": ["coming", "moment", "open", "later"]})
+    assert result["errors"] == {"presets": "too_many"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"presets": ["inside", "coming"]})
+    # One form per ticked message, in the list's order: label and text to check or change.
+    assert result["step_id"] == "quick_message" and result["description_placeholders"]["label"] == "Coming down"
+    defaults = {str(k): k.default() for k in result["data_schema"].schema if k.default is not vol.UNDEFINED}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**defaults, "label": "Bajo"})
+    assert result["step_id"] == "quick_message" and result["description_placeholders"]["message"].startswith("We're not at home. I'll open")
+    defaults = {str(k): k.default() for k in result["data_schema"].schema if k.default is not vol.UNDEFINED}
+    assert defaults["open_door"] is True and defaults["hold"] is True and defaults["open_delay"] == 1.0
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**defaults, "message": "Le abro, gracias.", "hold": False})
+    saved = entry.options["quick_options"]
+    assert [o["id"] for o in saved] == [1, 2, 3]
+    assert saved[1] == {"id": 2, "label": "Bajo", "icon": "bell", "hold": False, "message": "I'm coming down.", "open_door": False, "open_delay": 1.0}
+    assert saved[2] == {"id": 3, "label": "Leave it inside", "icon": "door", "hold": True, "message": "Le abro, gracias.", "open_door": True, "open_delay": 1.0}
+
+
+async def test_listen_on_previews_and_comes_back(hass: HomeAssistant) -> None:
+    from custom_components.wibox_intercom_call import config_flow
+
+    entry, _calls, _keys = await _paired(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "quick"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"slot": "new_message"})
+    typed = {"label": "Hola", "message": "Hola, ahora bajo.", "icon": "bell", "open_door": False, "open_delay": 1.0, "hold": False}
+    with patch.object(config_flow, "async_preview_message", AsyncMock(return_value=1.2)) as preview:
+        result = await hass.config_entries.options.async_configure(result["flow_id"], {**typed, "listen": "media_player.kitchen"})
+    preview.assert_awaited_once_with(hass, "media_player.kitchen", "Hola, ahora bajo.")
+    assert result["step_id"] == "quick_message" and len(entry.options["quick_options"]) == 1  # not saved yet
+    assert result["description_placeholders"] == {"label": "Hola", "message": "Hola, ahora bajo."}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], typed)
+    assert entry.options["quick_options"][1]["message"] == "Hola, ahora bajo."
 
 
 async def test_spanish_presets(hass: HomeAssistant) -> None:
     from custom_components.wibox_intercom_call.quick import PRESETS, preset_option
+
+    # Exactly the texts agreed, with their accents.
+    assert [preset_option(k, "es", OPEN)["message"] for k in PRESETS] == [
+        "Ahora bajo.",
+        "Un momento, por favor.",
+        "Le abro.",
+        "No estamos en casa. Le abro, d\u00e9jelo dentro del portal, gracias.",
+        "No estamos en casa. D\u00e9jelo en el buz\u00f3n, gracias.",
+        "No estamos en casa. Si necesita firma, deje el aviso en el buz\u00f3n, gracias.",
+        "No estamos en casa. Por favor, vuelva m\u00e1s tarde.",
+        "No nos interesa, gracias.",
+    ]
+    assert [PRESETS[k][0] for k in PRESETS] == [False, False, True, True, False, False, False, False]  # which open the door
 
     assert preset_option("signature", "es", OPEN)["message"] == "No estamos en casa. Si necesita firma, deje el aviso en el buz\u00f3n, gracias."
     assert preset_option("inside", "ca-ES", OPEN)["message"].startswith("No som a casa. Li obro")
@@ -281,3 +321,70 @@ async def test_the_phone_learns_which_options_are_messages(hass: HomeAssistant) 
     view = public_view(entry)
     assert [(o["msg"], o["door"]) for o in view] == [(False, False), (True, False)]
     assert all("message" not in o for o in view)  # the text stays in Home Assistant
+
+
+# --- v0.3.2: the fixed Open door button, previews ---
+
+
+async def test_the_old_open_door_quick_option_is_taken_away(hass: HomeAssistant) -> None:
+    from custom_components.wibox_intercom_call.quick import open_door_option
+
+    entry, calls, keys = await _paired(hass, quick_options=[open_door_option(OPEN, "Abrir puerta"), {
+        "id": 2, "label": "Bajo", "icon": "bell", "hold": False, "message": "Ahora bajo.", "open_door": False, "open_delay": 1.0}])
+    assert [o["id"] for o in entry.options["quick_options"]] == [2]  # the fixed button replaces it, the rest stays
+
+
+async def test_the_fixed_open_door_button(hass: HomeAssistant, hass_client_no_auth) -> None:
+    entry, calls, keys = await _paired(hass)
+    presses = async_mock_service(hass, "button", "press")
+    fire(hass, "ringing", "c1")
+    await hass.async_block_till_done()
+    from .test_wibox import _blob
+
+    package = json.loads(open_package(keys["mobile_app_phone"][1], _blob(calls["mobile_app_phone"][0])))
+    assert package["openDoor"] is True
+    client = await hass_client_no_auth()
+    resp = await _post(hass, client, "mobile_app_phone", keys, type="open_door", doorbell=entry.entry_id)
+    assert resp.status == 200 and (await resp.json())["ok"] is True
+    assert presses[0].data["entity_id"] == OPEN
+
+
+async def test_the_phone_gets_a_preview_and_the_intercom_is_not_used(hass: HomeAssistant, hass_client_no_auth, aioclient_mock) -> None:
+    from custom_components.wibox_intercom_call import app_channel
+
+    entry, _calls, keys = await _paired(hass, quick_options=[{"id": 1, "label": "Bajo", "icon": "bell", "hold": False, "message": "Ahora bajo.", "open_door": False, "open_delay": 1.0}])
+    with patch.object(app_channel, "async_preview_audio", AsyncMock(return_value=b"RIFFwav")) as preview:
+        client = await hass_client_no_auth()
+        resp = await _post(hass, client, "mobile_app_phone", keys, type="preview", doorbell=entry.entry_id, button=1)
+        body = await resp.json()
+    preview.assert_awaited_once_with(hass, "Ahora bajo.")
+    import base64
+
+    assert base64.b64decode(_open(keys, "mobile_app_phone", body["sealed"])["wav"]) == b"RIFFwav"
+    assert not aioclient_mock.mock_calls  # nothing to go2rtc
+    resp = await _post(hass, client, "mobile_app_phone", keys, type="preview", doorbell=entry.entry_id, button=9)
+    assert resp.status == 404
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+async def test_preview_message_plays_the_door_audio_on_a_media_player(hass: HomeAssistant, hass_client_no_auth) -> None:
+    """Same text to speech and cut as play_message, made playable (16-bit), on the media player; go2rtc untouched."""
+    import asyncio
+
+    from custom_components.wibox_intercom_call import backchannel
+
+    await _paired(hass)
+    proc = await asyncio.create_subprocess_exec("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=22050:duration=20", "-f", "wav", "pipe:1", stdout=asyncio.subprocess.PIPE)
+    tts_wav, _ = await proc.communicate()
+    plays = async_mock_service(hass, "media_player", "play_media")
+    with patch.object(backchannel, "async_tts_audio", AsyncMock(return_value=tts_wav)) as tts, patch.object(backchannel, "async_play") as door:
+        answer = await hass.services.async_call(DOMAIN, "preview_message", {"media_player": "media_player.kitchen", "message": "Ahora bajo.", "tts_engine": "tts.piper"},
+                                                blocking=True, return_response=True)
+    tts.assert_awaited_once_with(hass, "Ahora bajo.", "tts.piper")
+    door.assert_not_called()
+    assert 14.5 <= answer["seconds"] <= 15.1  # cut at 15 s like at the door
+    url = plays[0].data["media_content_id"]
+    assert plays[0].data["entity_id"] == "media_player.kitchen" and url.startswith("http://192.0.2.5:8123/api/wibox_intercom_call/message/")
+    resp = await (await hass_client_no_auth()).get(url.removeprefix("http://192.0.2.5:8123"))
+    wav = await resp.read()
+    assert int.from_bytes(wav[20:22], "little") == 1 and int.from_bytes(wav[24:28], "little") == 8000  # PCM, 8 kHz: the door's sound

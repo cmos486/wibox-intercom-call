@@ -52,7 +52,7 @@
       },
       "quick": {
         "title": "Quick options",
-        "description": "Shortcuts on the ringing, call and main screens (up to four). Pick one to change it, + Action for any Home Assistant action, + Message for a message at the door, or a ready-made message: \ud83d\udd0a speaks a message, \ud83d\udd0a\ud83d\udeaa speaks it and then opens the door. You see it filled in, and can change the text, before it is saved.",
+        "description": "Shortcuts on the ringing, call and main screens (up to {max}), besides the fixed Open door button. Each message shows its button label and, in quotes, the full text it says. \ud83d\udd0a speaks a message, \ud83d\udd0a\ud83d\udeaa speaks it and then opens the door. Pick one to change it, or add ready-made messages (several at once), your own message, or an action.",
         "data": {
           "slot": "Option"
         }
@@ -103,20 +103,29 @@
       },
       "quick_message": {
         "title": "Message at the door",
-        "description": "Speaks the message through the intercom's loudspeaker (at most 15 s; the intercom's bus is busy while it plays). With \"Message + open the door\", it speaks the message and, when it ends (after the wait set below), opens the door; that always needs hold to confirm.",
+        "description": "Button: **{label}**\nSays: \"{message}\"\n\nThe button label is short; the message is the full text spoken through the intercom's loudspeaker (at most 15 s; the intercom's bus is busy while it plays). With \"Message + open the door\", it speaks the message and, when it ends (with the wait set below), opens the door; that always needs hold to confirm. \"Listen on\" plays the message on a media player when you submit, without the intercom, and brings you back here.",
         "data": {
-          "label": "Label",
-          "message": "Message",
+          "label": "Button label (short)",
+          "message": "Message (full text spoken)",
           "icon": "Icon",
           "open_door": "Message + open the door",
           "open_delay": "Wait before opening",
           "hold": "Hold to confirm",
-          "remove": "Remove this option"
+          "remove": "Remove this option",
+          "listen": "Listen on (preview, optional)"
         },
         "data_description": {
           "open_door": "Speaks the message and, when it ends (after the wait), opens the door.",
           "open_delay": "After the message, before the door opens (0-5 s): the lock's noise would cover the end of the message.",
-          "hold": "Always on for options that open the door."
+          "hold": "Always on for options that open the door.",
+          "listen": "A media player: submitting plays the message there, exactly as the door would get it, and comes back to this form."
+        }
+      },
+      "quick_presets": {
+        "title": "Ready-made messages",
+        "description": "Tick the ones to add ({free} free places). Each then opens to check or change its button label and the text it says. \ud83d\udd0a\ud83d\udeaa: speaks the message and, when it ends (with the wait), opens the door.",
+        "data": {
+          "presets": "Ready-made messages"
         }
       }
     },
@@ -124,6 +133,11 @@
       "no_phones": "No phone with the Home Assistant app was found.",
       "open_test_sent": "Sent to {phone}. On the phone, WiBox Call should open its test screen within about 10 seconds; the app keeps the result in its Settings.",
       "no_paired": "No phone is paired yet (Pair a phone)."
+    },
+    "error": {
+      "none_picked": "Tick at least one message.",
+      "too_many": "More than the free places: remove a quick option first, or tick fewer.",
+      "preview_failed": "The preview could not be played (check the media player and text to speech)."
     }
   },
   "selector": {
@@ -208,6 +222,28 @@
         "intercom": {
           "name": "Intercom",
           "description": "Name or id; needed only with several intercoms."
+        }
+      }
+    },
+    "preview_message": {
+      "name": "Preview a message",
+      "description": "Plays on a media player exactly the audio play_message would send to the door (same text to speech, cut at 15 s). The intercom is not used.",
+      "fields": {
+        "media_player": {
+          "name": "Media player",
+          "description": "Where to play it."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Text to speak."
+        },
+        "media": {
+          "name": "Sound file",
+          "description": "A media-source id, an http(s) address or a file Home Assistant may read, instead of a message."
+        },
+        "tts_engine": {
+          "name": "Text to speech engine",
+          "description": "The default one when empty."
         }
       }
     }

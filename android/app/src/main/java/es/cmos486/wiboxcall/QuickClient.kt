@@ -24,6 +24,24 @@ object QuickClient {
     /** Blocking: call from a thread. */
     fun press(config: CameraConfig, optionId: Int): Result = send(config, "button", readSeconds = 45) { it.put("button", optionId) }.first  // a message (up to 15 s), the wait, the door
 
+    /** The fixed "Open door" button: Home Assistant presses the intercom's open door button. Blocking. */
+    fun openDoor(config: CameraConfig): Result {
+        val (result, body) = send(config, "open_door", readSeconds = 15) { }
+        if (result is Result.Sent && runCatching { !JSONObject(body).optBoolean("ok") }.getOrDefault(false)) return Result.Failed("Home Assistant has no open door button")
+        return result
+    }
+
+    /** What message option [optionId] says, as a WAV made by Home Assistant (the intercom is not used). Null on failure. Blocking. */
+    fun preview(config: CameraConfig, optionId: Int): ByteArray? {
+        val (result, body) = send(config, "preview", readSeconds = 40) { it.put("button", optionId) }
+        if (result !is Result.Sent) return null
+        val key = KeyVault.get(config.phoneId) ?: return null
+        return runCatching {
+            val wav = JSONObject(String(Sealed.open(key, JSONObject(body).getString("sealed")), Charsets.UTF_8)).getString("wav")
+            java.util.Base64.getDecoder().decode(wav)
+        }.getOrNull()
+    }
+
     /** This phone answered the ring: Home Assistant tells the other phones to stop. Blocking. */
     fun answered(config: CameraConfig): Result = send(config, "answered") { it.put("ring", config.ringId) }.first
 

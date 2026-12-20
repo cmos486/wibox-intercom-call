@@ -52,7 +52,7 @@
       },
       "quick": {
         "title": "Opcions r\u00e0pides",
-        "description": "Dreceres a les pantalles de timbre, trucada i principal (fins a quatre). Tria'n una per canviar-la, + Acci\u00f3 per a qualsevol acci\u00f3 de Home Assistant, + Missatge per a un missatge a la porta, o un missatge ja fet: \ud83d\udd0a diu un missatge, \ud83d\udd0a\ud83d\udeaa el diu i despr\u00e9s obre la porta. El veur\u00e0s ple, i podr\u00e0s canviar el text, abans de desar-lo.",
+        "description": "Dreceres a les pantalles de timbre, trucada i principal (fins a {max}), a m\u00e9s del bot\u00f3 fix Obrir porta. Cada missatge mostra l'etiqueta del bot\u00f3 i, entre cometes, el text complet que diu. \ud83d\udd0a diu un missatge, \ud83d\udd0a\ud83d\udeaa el diu i despr\u00e9s obre la porta. Tria'n una per canviar-la, o afegeix missatges predefinits (diversos alhora), un missatge propi o una acci\u00f3.",
         "data": {
           "slot": "Opci\u00f3"
         }
@@ -103,20 +103,29 @@
       },
       "quick_message": {
         "title": "Missatge a la porta",
-        "description": "Diu el missatge per l'altaveu del porter (15 s com a m\u00e0xim; el bus del porter queda ocupat mentre sona). Amb \"Missatge + obrir porta\", diu el missatge i, quan acaba (amb l'espera configurada a sota), obre la porta; sempre demana mantenir premut per confirmar.",
+        "description": "Bot\u00f3: **{label}**\nDiu: \"{message}\"\n\nL'etiqueta del bot\u00f3 \u00e9s curta; el missatge \u00e9s el text complet que es diu per l'altaveu del porter (15 s com a m\u00e0xim; el bus del porter queda ocupat mentre sona). Amb \"Missatge + obrir porta\", diu el missatge i, quan acaba (amb l'espera configurada a sota), obre la porta; sempre demana mantenir premut per confirmar. \"Escoltar a\" reprodueix el missatge en un reproductor en enviar, sense fer servir el porter, i torna aqu\u00ed.",
         "data": {
-          "label": "Nom",
-          "message": "Missatge",
+          "label": "Etiqueta del bot\u00f3 (curta)",
+          "message": "Missatge (text complet que es diu)",
           "icon": "Icona",
           "open_door": "Missatge + obrir porta",
           "open_delay": "Espera abans d'obrir",
           "hold": "Mantenir premut per confirmar",
-          "remove": "Treure aquesta opci\u00f3"
+          "remove": "Treure aquesta opci\u00f3",
+          "listen": "Escoltar a (previsualitzaci\u00f3, opcional)"
         },
         "data_description": {
           "open_door": "Diu el missatge i, quan acaba (amb l'espera configurada), obre la porta.",
           "open_delay": "Despr\u00e9s del missatge, abans d'obrir (0-5 s): el soroll del pany taparia el final del missatge.",
-          "hold": "Sempre activat a les opcions que obren la porta."
+          "hold": "Sempre activat a les opcions que obren la porta.",
+          "listen": "Un reproductor: en enviar s'hi reprodueix el missatge, tal com el rebria la porta, i tornes a aquest formulari."
+        }
+      },
+      "quick_presets": {
+        "title": "Missatges predefinits",
+        "description": "Marca els que vulguis afegir ({free} places lliures). Despr\u00e9s s'obre cadascun per revisar o canviar l'etiqueta del bot\u00f3 i el text que diu. \ud83d\udd0a\ud83d\udeaa: diu el missatge i, quan acaba (amb l'espera), obre la porta.",
+        "data": {
+          "presets": "Missatges predefinits"
         }
       }
     },
@@ -124,6 +133,11 @@
       "no_phones": "No s'ha trobat cap m\u00f2bil amb l'app de Home Assistant.",
       "open_test_sent": "Enviat a {phone}. Al m\u00f2bil, WiBox Call hauria d\u2019obrir la pantalla de prova en uns 10 segons; l\u2019app desa el resultat als seus Ajustos.",
       "no_paired": "Encara no hi ha cap m\u00f2bil emparellat (Emparella un m\u00f2bil)."
+    },
+    "error": {
+      "none_picked": "Marca almenys un missatge.",
+      "too_many": "S\u00f3n m\u00e9s que les places lliures: treu abans una opci\u00f3 r\u00e0pida o marca'n menys.",
+      "preview_failed": "No s'ha pogut reproduir la previsualitzaci\u00f3 (revisa el reproductor i el text a veu)."
     }
   },
   "selector": {
@@ -208,6 +222,28 @@
         "intercom": {
           "name": "Porter",
           "description": "Nom o id; nom\u00e9s cal amb diversos porters."
+        }
+      }
+    },
+    "preview_message": {
+      "name": "Previsualitzar un missatge",
+      "description": "Reprodueix en un reproductor exactament l'\u00e0udio que play_message enviaria a la porta (mateix text a veu, tallat a 15 s). No fa servir el porter.",
+      "fields": {
+        "media_player": {
+          "name": "Reproductor",
+          "description": "On reproduir-lo."
+        },
+        "message": {
+          "name": "Missatge",
+          "description": "Text que es diu."
+        },
+        "media": {
+          "name": "Fitxer de so",
+          "description": "Un id de media-source, una adre\u00e7a http(s) o un fitxer que Home Assistant pugui llegir, en lloc d'un missatge."
+        },
+        "tts_engine": {
+          "name": "Motor de text a veu",
+          "description": "El predeterminat si es deixa buit."
         }
       }
     }

@@ -372,3 +372,25 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
 - **The app's press waits up to 45 s** for Home Assistant (a 15 s message, the wait, the door), was 25 s.
 - **Four quick options**: they fit side by side on a 360 dp screen (emulator, labels in two lines at most, ellipsized).
 - **Ready-made messages replaced**: the eight asked for, in English, Spanish and Catalan; none set up by itself.
+
+## Fixed Open door button, ticked presets, previews (v0.3.2)
+
+- **Open door**: a fixed app button driven by the intercom's open door entity (package flag `openDoor`, sealed
+  message `open_door`), not a quick option. Migration: at start, drop quick options that are an action pressing
+  exactly that entity (what setup added). Alternatives: keep it as a quick option flagged "fixed" (still uses a place),
+  or ask the user to remove it (needs an action from them). Reason: simplest, no place used, nothing to do by hand.
+- **Ready-made messages**: a multi-select step, then the message form once per ticked item (a queue), saved together
+  at the end. Ticking more than the free places is refused. Alternatives: add them unedited (no chance to check the
+  text), or a form with all of them (too long). Reason: one step to choose, still each text seen before saving.
+- **Labels and texts**: in lists, `marks label -- "full text"`; in the form, the text in the description and the
+  fields named "Button label (short)" and "Message (full text spoken)".
+- **preview_message**: the same function that makes the door's audio (A-law 8 kHz, 15 s) followed by a conversion
+  to 16-bit PCM (same sound, playable by any player), served at the same random-token address, played with
+  `media_player.play_media`. Alternative: the TTS URL directly (not the same audio, no 15 s cut). Reason: what you
+  hear is what the door gets.
+- **"Listen on" in the form**: an optional media player field; with it, submit previews and shows the form again
+  with the typed values; without it, submit saves. Alternative: a separate preview step. Reason: one form.
+- **App preview**: sealed `preview` returns the WAV in base64 (a few hundred KB at most); the app plays it with
+  MediaPlayer as media. Long press on message chips; hold-to-confirm chips cannot use a long press (holding confirms),
+  so the main screen's list also has a play button per message. The ring and call screens use the long press only
+  (no room).

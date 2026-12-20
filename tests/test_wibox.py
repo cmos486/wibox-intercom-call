@@ -28,6 +28,9 @@ CAMERA = "camera.my_intercom"
 OPEN = "button.my_intercom_open_door"
 SENSOR = "binary_sensor.my_intercom_door_unlocked"
 JPEG = b"\xff\xd8" + b"x" * 2000
+GARAGE = "button.my_garage_open"
+# A quick option of the person's own (the "Open door" one is a fixed button of the app since v0.3.2).
+GARAGE_OPTION = {"id": 1, "label": "Garage", "icon": "garage", "hold": True, "action": [{"action": "button.press", "target": {"entity_id": GARAGE}}]}
 DATA = {"name": "Portero", "event_entity": EVENT, "camera_entity": CAMERA, "open_door_entity": OPEN, "door_sensor_entity": SENSOR}
 
 
@@ -60,14 +63,12 @@ def fire(hass: HomeAssistant, event_type: str, call_id: str | None = "c1", when=
 
 async def _entry(hass: HomeAssistant, phones=("mobile_app_phone",), **options) -> MockConfigEntry:
     wibox_states(hass)
-    from custom_components.wibox_intercom_call.quick import open_door_option
-
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Portero",
         data=DATA,
         unique_id=EVENT,
-        options={"notify": list(phones), "ring_mode": "both", "ring_timeout": 60, "ice_servers": "stun:stun.example:3478", "quick_options": [open_door_option(OPEN)], **options},
+        options={"notify": list(phones), "ring_mode": "both", "ring_timeout": 60, "ice_servers": "stun:stun.example:3478", "quick_options": [GARAGE_OPTION], **options},
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -113,7 +114,7 @@ async def test_setup_picks_the_wibox_entities_and_adds_open_door(hass: HomeAssis
     assert result["type"] is FlowResultType.CREATE_ENTRY and result["data"] == DATA
     options = result["options"]
     assert options["notify"] == ["mobile_app_my_phone"] and options["ring_mode"] == "both" and options["live_ring"] is False
-    assert options["quick_options"] == [{"id": 1, "label": "Open door", "icon": "door", "hold": True, "action": [{"action": "button.press", "target": {"entity_id": OPEN}}]}]
+    assert options["quick_options"] == []  # "Open door" is the app's fixed button, not a quick option
 
     # The same intercom twice is refused.
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
@@ -241,7 +242,7 @@ async def test_a_wibox_ring_opens_the_app_and_notifies_with_the_picture(hass: Ho
     assert package["ha"] == "https://ha.example.org"  # the external address: it works at home and away
     assert package["webrtc"]["ws"].startswith(f"/api/webrtc/ws?entity={CAMERA}&authSig=")
     assert package["webrtc"]["ice"] == ["stun:stun.example:3478"]
-    assert package["buttons"] == [{"id": 1, "label": "Open door", "icon": "door", "hold": True, "msg": False, "door": False}]  # nothing about the action
+    assert package["buttons"] == [{"id": 1, "label": "Garage", "icon": "garage", "hold": True, "msg": False, "door": False}]  # nothing about the action
     assert package["liveRing"] is False  # by default the phone shows the snapshot while it rings, no live video
     assert "button.press" not in json.dumps(package)
     assert events[0].data == {"intercom": entry.entry_id, "name": "Portero", "kind": "ringing", "ring": "call-42"}
@@ -414,7 +415,7 @@ async def test_the_app_can_open_the_door(hass: HomeAssistant, hass_client_no_aut
     resp = await client.post(f"/api/webhook/{hass.data[DOMAIN]['app_webhook']}", data=message)
     await hass.async_block_till_done()
     assert resp.status == 200 and await resp.json() == {"ok": True}
-    assert presses[0].data["entity_id"] == [OPEN] and events[0].data["label"] == "Open door"
+    assert presses[0].data["entity_id"] == [GARAGE] and events[0].data["label"] == "Garage"
     # The same message again is a copy: it does nothing.
     resp = await client.post(f"/api/webhook/{hass.data[DOMAIN]['app_webhook']}", data=message)
     assert resp.status == 400 and len(presses) == 1
@@ -544,7 +545,7 @@ async def test_each_phone_keeps_the_alert_chosen_when_paired(hass: HomeAssistant
     await hass.async_block_till_done()
     assert entry.options["phone_ring_modes"] == {"mobile_app_tablet": "notify"}
     assert entry.options["notify"] == ["mobile_app_phone", "mobile_app_tablet"]
-    assert entry.options["quick_options"][0]["label"] == "Open door"  # the rest of the options kept
+    assert entry.options["quick_options"][0]["label"] == "Garage"  # the rest of the options kept
     fire(hass, "ringing", "call-9")
     await hass.async_block_till_done()
     assert [c.data["message"] for c in calls["mobile_app_phone"]] == ["command_activity", "Someone is at the door"]
@@ -564,7 +565,7 @@ async def test_quick_options_are_added_edited_and_removed(hass: HomeAssistant) -
 
     light = [{"action": "light.toggle", "target": {"entity_id": "light.porch"}}]
     await flow({"slot": "new"}, {"label": "Luz", "icon": "light", "hold": False, "action": light})
-    assert [o["label"] for o in entry.options["quick_options"]] == ["Open door", "Luz"]
+    assert [o["label"] for o in entry.options["quick_options"]] == ["Garage", "Luz"]
     await flow({"slot": "2"}, {"label": "Luz porche", "icon": "light", "hold": False, "action": light})
     assert entry.options["quick_options"][1]["label"] == "Luz porche"
     await flow({"slot": "1"}, {"label": "x", "icon": "door", "hold": True, "action": [], "remove": True})
@@ -580,7 +581,7 @@ async def test_settings_keep_the_quick_options(hass: HomeAssistant) -> None:
     )
     await hass.async_block_till_done()
     assert entry.options["ring_timeout"] == 45 and entry.options["frigate_url"] == "http://frigate.local:5000"
-    assert entry.options["quick_options"][0]["label"] == "Open door"
+    assert entry.options["quick_options"][0]["label"] == "Garage"
     from custom_components.wibox_intercom_call.ring import ice_servers
 
     assert ice_servers(entry) == ["stun:a:3478", "stun:b:3478"]

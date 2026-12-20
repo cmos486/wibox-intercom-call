@@ -62,6 +62,7 @@ class CallActivity : Activity() {
     private lateinit var topRow: View
     private lateinit var ringOverlay: RingOverlay
     private lateinit var actionsRow: LinearLayout
+    private lateinit var doorSlot: FrameLayout  // the fixed "Open door" button on the call screen
     private lateinit var quickRow: QuickRow
     private var hasQuick = false
     private lateinit var emptyView: LinearLayout
@@ -403,11 +404,13 @@ class CallActivity : Activity() {
         frame.addView(emptyView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER))
 
         quickRow = QuickRow(this)
+        doorSlot = FrameLayout(this)
         actionsRow = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             setPadding(dp(16), dp(10), dp(16), 0)
-            addView(quickRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(doorSlot, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(quickRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
         }
         controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -502,6 +505,7 @@ class CallActivity : Activity() {
 
     private fun showEmpty(art: Int, message: String, action: String, onAction: () -> Unit) {
         emptyImage.setImageResource(art)
+        emptyImage.visibility = View.VISIBLE
         (emptyImage.drawable as? android.graphics.drawable.Animatable)?.start()
         emptyText.text = message
         emptyChoices.removeAllViews()
@@ -704,10 +708,52 @@ class CallActivity : Activity() {
     /** The quick options of this intercom, on the ring screen and on the call screen. */
     private fun setQuick(config: CameraConfig) {
         val press = { option: QuickOption, chip: QuickChip -> pressQuick(config, option, chip) }
-        quickRow.set(config.quick, press)
-        ringOverlay.setQuick(config.quick, press)
-        hasQuick = config.quick.isNotEmpty()
+        val preview = { option: QuickOption -> previewMessage(config, option) }
+        quickRow.set(config.quick, preview, press)
+        quickRow.visibility = if (config.quick.isEmpty()) View.GONE else View.VISIBLE
+        ringOverlay.setQuick(config.quick, preview, press)
+        doorSlot.removeAllViews()
+        doorChip(config)?.let { doorSlot.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
+        doorSlot.visibility = if (config.openDoor) View.VISIBLE else View.GONE
+        ringOverlay.setDoor(doorChip(config))
+        hasQuick = config.quick.isNotEmpty() || config.openDoor
         actionsRow.visibility = if (hasQuick && !ringing) View.VISIBLE else View.GONE
+    }
+
+    /** The fixed "Open door" button: big, hold to confirm, not one of the quick options. Null when the intercom has no door button. */
+    private fun doorChip(config: CameraConfig): QuickChip? {
+        if (!config.openDoor) return null
+        return QuickChip(this, QuickOption(0, getString(R.string.open_door), "door", hold = true), horizontal = true) { chip -> pressDoor(config, chip) }.apply {
+            background = Ui.surface(this@CallActivity, 0xFF173A2A.toInt(), 18, Ui.GREEN)
+        }
+    }
+
+    private fun pressDoor(config: CameraConfig, chip: QuickChip) {
+        chip.busy()
+        Thread {
+            val result = QuickClient.openDoor(config)
+            runOnUiThread {
+                chip.done(result is QuickClient.Result.Sent)
+                when (result) {
+                    QuickClient.Result.Sent -> if (ringing) { ringPlayer?.stop(); history.setOutcome(ringEntryId, RingHistory.ANSWERED); tellAnswered() }
+                    QuickClient.Result.NeedsRepair -> Banner.show(this, getString(R.string.quick_repair))
+                    QuickClient.Result.NoChannel -> Banner.show(this, getString(R.string.quick_no_channel))
+                    is QuickClient.Result.Failed -> Banner.show(this, if (result.reason == "Home Assistant has nothing for this") getString(R.string.update_integration_door) else result.reason)
+                }
+            }
+        }.start()
+    }
+
+    /** Plays a message option on this phone: Home Assistant makes the audio, the intercom is not used. */
+    private fun previewMessage(config: CameraConfig, option: QuickOption) {
+        Banner.show(this, getString(R.string.preview_playing, option.label))
+        Thread {
+            val wav = QuickClient.preview(config, option.id)
+            runOnUiThread {
+                if (wav == null) { Banner.show(this, getString(R.string.preview_failed)); return@runOnUiThread }
+                runCatching { PreviewPlayer.play(this, wav) }.onFailure { Banner.show(this, getString(R.string.preview_failed)) }
+            }
+        }.start()
     }
 
     /** Asks Home Assistant to do it; pressing one while it rings also silences the ring, since the person has acted. */
@@ -888,9 +934,11 @@ class CallActivity : Activity() {
     private fun showHome(config: CameraConfig) {
         showEmpty(R.drawable.ic_speaker, getString(R.string.home_hint), getString(R.string.view_and_talk)) { startCall(null, config) }
         title.text = config.name
+        emptyImage.visibility = View.GONE  // room for the door button and four messages
+        doorChip(config)?.let { emptyChoices.addView(it, Ui.lp(context = this, bottom = 16)) }
         emptyChoices.addView(Ui.text(this, getString(R.string.home_messages), 15f, Ui.MUTED, bold = true), Ui.lp(context = this, bottom = 8))
         val row = QuickRow(this, vertical = true)
-        row.set(config.quick.filter { it.message }) { option, chip -> pressQuick(config, option, chip) }
+        row.set(config.quick.filter { it.message }, { option -> previewMessage(config, option) }) { option, chip -> pressQuick(config, option, chip) }
         emptyChoices.addView(row, Ui.lp(context = this, bottom = 16))
         mark("main screen: no stream")
     }
@@ -1046,6 +1094,7 @@ class CallActivity : Activity() {
         window.decorView.removeCallbacks(ringTimeout)
         window.decorView.removeCallbacks(pollAnswered)
         window.decorView.removeCallbacks(pollDescription)
+        PreviewPlayer.stop()
         window.decorView.removeCallbacks(networkGrace)
         ringPlayer?.stop()
         timer.removeCallbacks(tick); disconnect(); super.onDestroy()

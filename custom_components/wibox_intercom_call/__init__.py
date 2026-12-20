@@ -15,12 +15,15 @@ import voluptuous as vol
 
 from .answered import current_ring, describe, find_ring, forget, mark_answered, mark_missed
 from .app_channel import async_setup_app_channel
-from .backchannel import MessageView, async_play_message
+from .backchannel import MessageView, async_play_message, async_preview_message
+from .quick import without_default_open_door
 from .history import MAX_DESCRIPTION, History, history
 from .const import (
     ANSWER_TYPES,
     CONF_CAMERA,
     CONF_DOOR_SENSOR,
+    CONF_OPEN_DOOR,
+    CONF_QUICK,
     CONF_EVENT,
     DOMAIN,
     END_TYPES,
@@ -94,6 +97,15 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         seconds = await async_play_message(hass, entries[0].data[CONF_CAMERA], call.data.get("message"), call.data.get("media"), call.data.get("tts_engine"))
         return {"seconds": round(seconds, 1)}
 
+    async def handle_preview_message(call: ServiceCall) -> ServiceResponse:
+        seconds = await async_preview_message(hass, call.data["media_player"], call.data.get("message"), call.data.get("media"), call.data.get("tts_engine"))
+        return {"seconds": round(seconds, 1)}
+
+    hass.services.async_register(
+        DOMAIN, "preview_message", handle_preview_message,
+        vol.Schema({vol.Required("media_player"): cv.entity_id, vol.Optional("message"): cv.string, vol.Optional("media"): cv.string, vol.Optional("tts_engine"): cv.string}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     hass.services.async_register(
         DOMAIN, SERVICE_SET_DESCRIPTION, handle_set_description,
         vol.Schema({vol.Required("text"): cv.string, vol.Optional("call_id"): cv.string, vol.Optional("intercom"): cv.string}),
@@ -128,6 +140,11 @@ def _fresh(state_value: str) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await _signer(hass)
+    # v0.3.2: "Open door" is a fixed button of the app; the quick option that setup added before is taken away.
+    quick = list(entry.options.get(CONF_QUICK, []))
+    if (kept := without_default_open_door(quick, entry.data.get(CONF_OPEN_DOOR))) != quick:
+        _LOGGER.info("%s: the Open door quick option is now the app's fixed button, removed from the quick options", entry.title)
+        hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_QUICK: kept})
 
     @callback
     def call_event(event: Event[EventStateChangedData]) -> None:

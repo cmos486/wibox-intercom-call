@@ -102,11 +102,42 @@ def is_message(option: dict[str, Any]) -> bool:
     return bool(option.get("message"))
 
 
+def listed(option: dict[str, Any]) -> str:
+    """An option in Home Assistant's lists: its marks and label and, for a message, the full text it says."""
+    if not is_message(option):
+        return option["label"]
+    return f'{marked_label(option)}  \u2014  "{option["message"]}"'
+
+
 def marked_label(option: dict[str, Any]) -> str:
     """The label as Home Assistant lists it: a speaker for a message, speaker and door for message + open door."""
     if not is_message(option):
         return option["label"]
     return f"{SPEAKER}{DOOR if option.get('open_door') else ''} {option['label']}"
+
+
+def is_default_open_door(option: dict[str, Any], entity_id: str | None) -> bool:
+    """The "Open door" quick option that setting up an intercom added before v0.3.2 (now a fixed button)."""
+    return (not is_message(option) and entity_id is not None
+            and option.get("action") == [{"action": "button.press", "target": {"entity_id": entity_id}}])
+
+
+def without_default_open_door(options: list[dict[str, Any]], entity_id: str | None) -> list[dict[str, Any]]:
+    return [o for o in options if not is_default_open_door(o, entity_id)]
+
+
+async def async_open_door(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """The fixed "Open door" button of the app: the intercom's open door button. False when it has none."""
+    door = entry.data.get(CONF_OPEN_DOOR)
+    if not door:
+        return False
+    hass.bus.async_fire(EVENT_BUTTON, {"intercom": entry.entry_id, "button": 0, "label": "open_door"})
+    await hass.services.async_call("button", "press", {"entity_id": door}, blocking=True, context=Context())
+    return True
+
+
+def option_by_id(entry: ConfigEntry, option_id: int) -> dict[str, Any] | None:
+    return next((o for o in options_of(entry) if o["id"] == option_id), None)
 
 
 def options_of(entry: ConfigEntry) -> list[dict[str, Any]]:

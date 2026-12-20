@@ -28,7 +28,9 @@ data class CameraConfig(val id: String, val name: String, val ring: Boolean = fa
     /** Live video while it rings: off unless Home Assistant says so, since a viewer can hold the intercom bus. */
     val liveRing: Boolean = false,
     /** Seconds after which the app hangs up a call (Home Assistant's "Maximum call length"). */
-    val maxCall: Int = CallLimit.DEFAULT_SECONDS) {
+    val maxCall: Int = CallLimit.DEFAULT_SECONDS,
+    /** The intercom has an open door button: the app shows its fixed "Open door" button (hold to confirm). */
+    val openDoor: Boolean = false) {
 
     /** The full wss:// address of the signalling socket, from the Home Assistant address and the signed path. */
     fun wsUrl(rtc: WebRtcConfig? = webrtc): String? {
@@ -50,7 +52,7 @@ data class CameraConfig(val id: String, val name: String, val ring: Boolean = fa
                 quick(root), root.optString("ha"), root.optString("app"), "",
                 root.optJSONObject("frigate")?.optString("url").orEmpty(), root.optJSONObject("frigate")?.optString("camera").orEmpty(), root.optString("ringId"),
                 WebRtcConfig.fromJson(root.optJSONObject("webrtc")), root.optBoolean("liveRing", false),
-                CallLimit.clamp(root.optInt("maxCall", CallLimit.DEFAULT_SECONDS)))
+                CallLimit.clamp(root.optInt("maxCall", CallLimit.DEFAULT_SECONDS)), root.optBoolean("openDoor", false))
         }
 
         private fun quick(root: JSONObject): List<QuickOption> {

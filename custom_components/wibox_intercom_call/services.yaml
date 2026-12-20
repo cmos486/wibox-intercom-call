@@ -60,3 +60,25 @@ play_message:
       example: Portero
       selector:
         text:
+
+preview_message:
+  fields:
+    media_player:
+      required: true
+      selector:
+        entity:
+          domain: media_player
+    message:
+      required: false
+      example: Ahora bajo.
+      selector:
+        text:
+    media:
+      required: false
+      selector:
+        text:
+    tts_engine:
+      required: false
+      selector:
+        entity:
+          domain: tts

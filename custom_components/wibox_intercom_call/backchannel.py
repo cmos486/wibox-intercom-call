@@ -191,15 +191,59 @@ async def async_play_message(hass: HomeAssistant, camera_entity: str, message: s
                              tts_engine: str | None = None, go2rtc: str | None = None, wait: bool = True,
                              source: str | None = None) -> float:
     """wibox_intercom_call.play_message for one camera: make the audio, convert it, play it."""
-    if bool(message) == bool(media):
-        raise ServiceValidationError("Give either a message (text to speech) or media (a sound file)")
-    if message:
-        wav = await async_convert(hass, None, await async_tts_audio(hass, message, tts_engine))
-    else:
-        path, data = await async_media_audio(hass, str(media))
-        wav = await async_convert(hass, path, data)
+    wav = await async_message_audio(hass, message, media, tts_engine)
     seconds = await async_play(hass, camera_entity, wav, go2rtc, source)
     if wait:
         # Until the audio has really ended at the door: go2rtc starts playing a moment after it took the message.
         await asyncio.sleep(seconds + START_MARGIN)
+    return seconds
+
+
+async def async_message_audio(hass: HomeAssistant, message: str | None, media: str | None, tts_engine: str | None) -> bytes:
+    """The audio of a message exactly as the door gets it: same text to speech or file, PCMA 8 kHz mono, cut at 15 s."""
+    if bool(message) == bool(media):
+        raise ServiceValidationError("Give either a message (text to speech) or media (a sound file)")
+    if message:
+        return await async_convert(hass, None, await async_tts_audio(hass, message, tts_engine))
+    path, data = await async_media_audio(hass, str(media))
+    return await async_convert(hass, path, data)
+
+
+async def async_playable(hass: HomeAssistant, door_wav: bytes) -> bytes:
+    """The door's audio (A-law) as 16-bit PCM WAV, same sound: many players and phones do not play A-law WAV."""
+    args = [ffmpeg_binary(hass), "-hide_banner", "-v", "error", "-i", "pipe:0", "-c:a", "pcm_s16le", "-f", "wav", "pipe:1"]
+    proc = await asyncio.create_subprocess_exec(*args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    out, err = await asyncio.wait_for(proc.communicate(door_wav), timeout=30)
+    if proc.returncode != 0 or len(out) <= WAV_HEADER:
+        raise HomeAssistantError(f"The preview could not be made: {err.decode(errors='replace').strip()[:200]}")
+    return out
+
+
+async def async_preview_audio(hass: HomeAssistant, message: str | None, media: str | None = None, tts_engine: str | None = None) -> bytes:
+    """What play_message would say at the door, as a playable WAV. The intercom is not used."""
+    return await async_playable(hass, await async_message_audio(hass, message, media, tts_engine))
+
+
+def serve(hass: HomeAssistant, wav: bytes, seconds: float) -> str:
+    """Serves a WAV from a random address for a while; returns the full address (Home Assistant's internal one)."""
+    token = secrets.token_hex(24)
+    messages: dict = hass.data[DOMAIN].setdefault("messages", {})
+    now = time.time()
+    for old in [t for t, (_, until) in messages.items() if until < now]:
+        messages.pop(old, None)
+    messages[token] = (wav, now + seconds + KEEP_SECONDS)
+    return f"{ha_url_for_go2rtc(hass)}{MESSAGE_PATH}/{token}.wav"
+
+
+async def async_preview_message(hass: HomeAssistant, media_player: str, message: str | None = None, media: str | None = None,
+                                tts_engine: str | None = None) -> float:
+    """wibox_intercom_call.preview_message: the message on a media player, never through the intercom."""
+    wav = await async_preview_audio(hass, message, media, tts_engine)
+    seconds = (len(wav) - WAV_HEADER) / 16000
+    url = serve(hass, wav, seconds + 60)
+    await hass.services.async_call(
+        "media_player", "play_media",
+        {"entity_id": media_player, "media_content_id": url, "media_content_type": "music"},
+        blocking=True,
+    )
     return seconds

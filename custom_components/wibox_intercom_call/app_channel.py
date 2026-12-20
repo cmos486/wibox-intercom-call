@@ -14,6 +14,9 @@ Messages ("type"):
     webrtc    {}              -> {"sealed": <package with {"webrtc": {...}}>}: a fresh signed signalling URL
     snapshot  {}              -> {"sealed": <package with {"jpeg": base64}>} or 404 while there is none
     open_test {}              Home Assistant opens the app's test screen on this phone (command_activity)
+    open_door {}              the fixed "Open door" button: the intercom's open door button (v0.3.2)
+    preview   {"button": n}   -> {"sealed": <package with {"wav": base64}>}: what message option n says, as a
+                              16-bit WAV for the phone to play itself; the intercom is not used (v0.3.2)
 """
 
 from __future__ import annotations
@@ -32,12 +35,13 @@ from homeassistant.helpers.storage import Store
 from .answered import ANSWERED, mark_answered, ring_description, ring_state
 from .const import APP_MESSAGE_WINDOW, APP_NONCE_KEEP, DOMAIN
 from .crypto import SealError, open_package, package_phone_id, seal
-from .quick import Seen, async_run
+from .backchannel import async_preview_audio
+from .quick import Seen, async_open_door, async_run, option_by_id
 from .ring import async_open_test, webrtc_view
 
 _LOGGER = logging.getLogger(__name__)
 
-TYPES = ("button", "answered", "poll", "webrtc", "snapshot", "open_test")
+TYPES = ("button", "answered", "poll", "webrtc", "snapshot", "open_test", "open_door", "preview")
 
 
 async def async_setup_app_channel(hass: HomeAssistant) -> str:
@@ -87,6 +91,23 @@ async def async_setup_app_channel(hass: HomeAssistant) -> str:
             return web.json_response(answer)
         if kind == "webrtc":
             return sealed({"webrtc": webrtc_view(hass, entry)})
+        if kind == "open_door":
+            try:
+                done = await async_open_door(hass, entry)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning("Open door failed: %s", err)
+                return web.json_response({"ok": False, "error": "failed"}, status=500)
+            return web.json_response({"ok": done}, status=200 if done else 404)
+        if kind == "preview":
+            option = option_by_id(entry, int(message.get("button", -1)))
+            if option is None or not option.get("message"):
+                return web.json_response({"ok": False, "error": "no such message"}, status=404)
+            try:
+                wav = await async_preview_audio(hass, option["message"])
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning("Preview of option %s failed: %s", option["id"], err)
+                return web.json_response({"ok": False, "error": "failed"}, status=500)
+            return sealed({"wav": base64.b64encode(wav).decode("ascii")})
         if kind == "open_test":
             return web.json_response({"ok": await async_open_test(hass, phone[0])})
         if kind == "snapshot":
