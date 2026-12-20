@@ -3,21 +3,363 @@
 # WiBox Intercom Call
 
 When someone rings the street door, your Android phone shows a real call screen: it wakes the screen, shows over the
-lock screen, rings on the alarm stream with vibration, and you slide to answer. You get live video, push-to-talk and an
-"Open door" button, at home and away, without a VPN.
+lock screen, rings on the alarm stream with vibration, and you slide to answer. You get live video, push-to-talk, an
+"Open door" button and spoken messages at the door, at home and away, without a VPN.
+
+<p align="center">
+<img src="docs/screenshots/app-ring-lock-screen.png" width="240" alt="Ringing over the lock screen">
+<img src="docs/screenshots/app-call-video.png" width="240" alt="Call with video, Open door and message buttons">
+<img src="docs/screenshots/app-messages-screen.png" width="240" alt="Messages screen without video">
+</p>
 
 It is made of two parts:
 
 - **A Home Assistant integration** (`custom_components/wibox_intercom_call`) that listens to the call events of a
   Fermax WiBox running the [cmos486/wibox-media](https://github.com/cmos486/wibox-media) firmware, wakes the phones
   through the Home Assistant Companion app, and hands each phone a short-lived signed address for the video call.
-- **An Android app** (`android/`, package `es.cmos486.wiboxcall`, "WiBox Call") with the call screen. Video and audio
-  are WebRTC (libwebrtc), negotiated with go2rtc through the WebSocket proxy of the
-  [WebRTC Camera](https://github.com/AlexxIT/WebRTC) integration, the same way the
-  [wibox-intercom-video-card](https://github.com/cmos486/wibox-intercom-video-card) does it in the browser.
+- **An Android app** ("WiBox Call", `android/`, package `es.cmos486.wiboxcall`) with the call screen.
+
+The screenshots of the app are in Spanish (the app follows the phone's language: English, Spanish or Catalan). Camera
+images from a real intercom are blurred; the Home Assistant screenshots come from the test environment (a synthetic
+camera, no intercom). [Guia rapida en espanol](#en-espanol).
 
 It is a fork of [Reocom](https://github.com/DrieWielRr/Reocom) (Reolink doorbells), with everything Reolink-specific
 replaced. See [NOTICE](NOTICE).
+
+**Contents**: [What you need](#what-you-need) - [Installation](#installation) - [Setup](#setup) -
+[Daily use](#daily-use) - [Automations](#automations) - [Troubleshooting](#troubleshooting) -
+[How it works](#how-it-works) - [Security](#security) - [Development](#development) - [WiBox family](#wibox-family)
+
+## What you need
+
+- A **Fermax WiBox** running the [cmos486/wibox-media](https://github.com/cmos486/wibox-media) firmware, with its MQTT
+  entities in Home Assistant (call event, camera, open door button and, optionally, the door unlocked sensor) and its
+  RTSP stream **with the audio backchannel** enabled, so your voice and the messages reach the door. Without the
+  backchannel you still get the ring, video, the door's audio and the open door button, but the visitor will not hear
+  you.
+- **Home Assistant 2026.x** with the [Companion app](https://companion.home-assistant.io/) on each Android phone
+  (`notify.mobile_app_*`).
+- **[WebRTC Camera](https://github.com/AlexxIT/WebRTC) (AlexxIT) v3.7 or newer**, with its go2rtc able to play the
+  WiBox camera entity (including the backchannel).
+- For calls **away from home**: go2rtc's WebRTC port **8555 (TCP and UDP) forwarded** to it and its public address
+  known to go2rtc, for example:
+
+  ```yaml
+  webrtc:
+    listen: ":8555"
+    candidates:
+      - stun:8555          # or your.public.host:8555
+  ```
+
+  and Home Assistant reachable over HTTPS from outside (reverse proxy, Nabu Casa or similar), with that address set as
+  its **external URL** (Settings > System > Network). The phones are given the external URL, so it must also work from
+  home (NAT loopback or split DNS). Media goes directly between the phone and go2rtc (STUN only, no TURN): a carrier
+  with symmetric NAT can block it. If the
+  [wibox-intercom-video-card](https://github.com/cmos486/wibox-intercom-video-card) works remotely, this does too.
+- **Android 8 or newer** (arm64 or armv7 phones).
+
+## Installation
+
+### 1. The integration (HACS)
+
+1. HACS > menu > Custom repositories: add `https://github.com/cmos486/wibox-intercom-call`, type Integration.
+   (Or copy `custom_components/wibox_intercom_call` into your `config/custom_components/` by hand.)
+2. Install "WiBox Intercom Call" and restart Home Assistant.
+
+### 2. Add the intercom (in Home Assistant)
+
+Settings > Devices & services > Add integration > **WiBox Intercom Call**.
+
+<p><img src="docs/screenshots/ha-add-intercom.png" width="420" alt="Add a WiBox intercom"></p>
+
+Pick the **call event** entity, the **camera**, the **open door button**, the door unlocked sensor (optional) and the
+**phones** to ring (none is ticked by default: pick your phones, not watches, computers or wall tablets). When a
+wibox-media device is found its entities are pre-filled as suggestions; any entity of the right kind can be chosen.
+The camera suggested is the one on the WiBox's device, else (usually a Generic Camera playing
+`rtsp://<wibox-ip>:8554/live`) the one whose stream source points at the WiBox's address.
+
+The integration creates a system user "WiBox Intercom Call" (read-only, never shown in the login screen) whose only
+use is signing the signalling addresses. It is removed with the last intercom.
+
+### 3. The app (APK, on the phone)
+
+Install `wiboxcall-<version>.apk` from the [releases](https://github.com/cmos486/wibox-intercom-call/releases) (allow
+installing from your browser or file manager). The app checks these releases for updates (Settings > About) and
+offers the newer APK; every release is signed with the same key, so it installs over the old one.
+
+## Setup
+
+Everything is in **Configure** on the integration's card in Home Assistant, plus a few things on the phone.
+
+<p><img src="docs/screenshots/ha-options-menu.png" width="420" alt="Configure menu"></p>
+
+### Pair a phone
+
+Three steps; the screens say where each one happens:
+
+1. **In Home Assistant**: Configure > **Pair a phone**, choose the phone. A QR code is shown.
+2. **On the phone**: WiBox Call > Settings > **Pair this phone** > Scan QR code (or paste the text code shown under the
+   QR). The phone says "Code read" and waits.
+3. **In Home Assistant**: press Submit, choose **how this phone is alerted** when someone rings, and send the intercom
+   to the phone (open the app now, or a notification to tap). The phone's screen changes by itself when it arrives.
+
+<p><img src="docs/screenshots/app-pairing-code-read.png" width="300" alt="Code read, waiting for Home Assistant"></p>
+
+Alert modes (per phone, chosen when pairing; Phones and settings has the default for phones without their own):
+
+- **Open the app** (recommended): the call screen over the lock screen. Needs "Display over other apps" for the Home
+  Assistant app (below).
+- **Notification**: only an alert with the picture, which you tap.
+- **Both** (default): opens the app and leaves the notification as a backup.
+
+Then: Configure > **Send a test ring**.
+
+### Android permissions
+
+| Permission | Where | Why |
+|---|---|---|
+| Display over other apps | **Home Assistant app** (Android Settings > Apps > Home Assistant > Display over other apps) | Lets the Companion app open the call screen by itself. Without it only the notification arrives. Check it with *Test the automatic opening* in the app's Settings (or Configure > *Test the automatic opening on a phone*): the app's test screen must open within 10 seconds. If it does not, the app has a button to that permission screen. |
+| Battery: unrestricted | **Home Assistant app** (Apps > Home Assistant > Battery) | So its push channel is not delayed or killed. |
+| Alarms in Do Not Disturb | Android Settings > Do Not Disturb > Alarms | The ring plays on the alarm stream. With "Ring during Do Not Disturb" on (WiBox Call > Settings > Ring sound and vibration) it rings in Do Not Disturb if alarms are allowed there. |
+| Notifications | WiBox Call and Home Assistant | Ring and missed call notifications. |
+| Microphone | WiBox Call | Push-to-talk. Without it the call is listen-only. |
+| Install unknown apps | your browser / WiBox Call | Installing the APK and, later, its updates. |
+
+### Phones and settings
+
+<p><img src="docs/screenshots/ha-settings.png" width="420" alt="Phones and settings"></p>
+
+- **Phones** to ring, the default **alert mode**, **missed after** N seconds without an answer (default 60).
+- **Maximum call length** (default 150 s, 30-600). A call holds the intercom's bus (VDS line) while it is open, so the
+  app hangs up by itself after this (warning 10 s before, with one "Keep going"), when the screen is left (it calls
+  again when you come back), and after 20 s without network. With wibox-media keep it 30 s under the firmware's
+  `rtsp_intercom_line_max_seconds` (180 by default). See `docs/DESIGN.md`, "The intercom bus".
+- **Live video while ringing** (default off): the ringing phone shows the snapshot and the video starts when you
+  answer. On gives live video while it rings, but with wibox-media **a video viewer can hold the intercom bus** and
+  stop the indoor monitor from answering.
+- **Voice speed of messages** (default 0.8x, 0.6-1.2) and **Say each message** (once, or twice if both fit in 15 s).
+- ICE servers (default `stun:stun.cloudflare.com:3478`), an optional snapshot image entity, optional Frigate address
+  and camera (recording link in the history).
+
+### Quick options and messages
+
+Up to four buttons on the ring and call screens, besides the fixed **Open door** button: spoken **messages** at the
+door, **message + open the door**, or **actions** (any Home Assistant action). Configure > **Quick options**:
+
+<p><img src="docs/screenshots/ha-quick-options.png" width="420" alt="Quick options list"></p>
+
+Each message is listed as its button **label** (short) and, in quotes, the full **text** spoken. A speaker marks a
+message; a speaker and a door, a message that then opens the door. Pick an option to edit or remove it, or add one:
+
+- **Ready-made messages (tick several)**: tick as many as there are free places; each then opens to check or change
+  its label and text. In the language of Home Assistant (English, Spanish or Catalan).
+
+  <p><img src="docs/screenshots/ha-quick-presets.png" width="420" alt="Ready-made messages"></p>
+
+  | | Message (Spanish) | Opens the door |
+  |---|---|---|
+  | 1 | Ahora bajo. | no |
+  | 2 | Un momento, por favor. | no |
+  | 3 | Le abro. | yes |
+  | 4 | No estamos en casa. Le abro, d&eacute;jelo dentro del portal, gracias. | yes |
+  | 5 | No estamos en casa. D&eacute;jelo en el buz&oacute;n, gracias. | no |
+  | 6 | No estamos en casa. Si necesita firma, deje el aviso en el buz&oacute;n, gracias. | no |
+  | 7 | No estamos en casa. Por favor, vuelva m&aacute;s tarde. | no |
+  | 8 | No nos interesa, gracias. | no |
+
+- **Own message**: a label and the text. **Message + open the door** opens the door when the message has ended, after
+  **Wait before opening** (default 1 s, 0-5 s: the lock's noise would otherwise cover the end). Options that open the
+  door always need hold to confirm.
+
+  <p><img src="docs/screenshots/ha-message-edit.png" width="420" alt="A message that opens the door"></p>
+
+- **Action**: a label, an icon, any Home Assistant action, optionally hold to confirm.
+
+**Preview** (nothing goes to the intercom): tick **Preview** in a message's form and submit. You get the same audio the
+door would get and a link (valid 10 minutes) that opens a small player page in a new tab. Submitting that step brings
+the form back with what you typed, to confirm or change it. **Listen on** (optional) also plays it on a media player:
+a speaker, or a browser with [browser_mod](https://github.com/thomasloven/hass-browser_mod).
+
+<p><img src="docs/screenshots/ha-message-form.png" width="420" alt="Message form with Preview ticked"></p>
+<p><img src="docs/screenshots/ha-message-preview.png" width="420" alt="Preview step with the link"><br><img src="docs/screenshots/ha-preview-page.png" width="420" alt="Preview page playing in the browser"></p>
+
+How messages sound (the same for every message, preview and `play_message`): the voice slowed to the voice speed (the
+engine's own speed option when it has one, else ffmpeg keeping the pitch: Piper through Wyoming has none), voice band
+300-3400 Hz, a gentle compressor, peak at -3 dBFS, 0.4 s of silence before and 0.2 s after, PCMA 8 kHz, at most
+15 s. **While a message plays the intercom's bus is busy**, as during a call: keep messages short.
+
+The app fetches the current quick options, name and open door button from Home Assistant (over the encrypted
+channel) whenever it opens or comes back to the foreground: changes need no ring and no re-pairing.
+
+## Daily use
+
+### Answer
+
+When it rings the phone shows the call screen over the lock screen with the snapshot (and the visitor's description,
+if an automation sends one). Slide **Answer** for video and audio, the red button to decline, **Open door** without
+answering, or **Quick options** to send a message without opening the video. When one phone answers the others stop
+ringing.
+
+<p><img src="docs/screenshots/app-ring-lock-screen.png" width="260" alt="Ringing"> <img src="docs/screenshots/app-call-video.png" width="260" alt="In a call"></p>
+
+### Talk
+
+Hold **Hold to talk** (Mant&eacute;n para hablar). Slide up while holding, or press twice quickly, to keep the microphone
+on; a press ends it. The speaker button switches between earpiece and loudspeaker.
+
+### Open the door: hold to confirm
+
+The fixed **Open door** button and every option that opens the door need a hold, and say so under their name. A short
+tap only explains: a short vibration, "Hold to open" on the button and the fill running back. Hold until it fills
+(1 s by default, 0.5-2 s in the app's Settings): the phone vibrates, the button shows "Opening..." and then "Done".
+
+<p><img src="docs/screenshots/app-hold-hint.png" width="380" alt="A short tap explains how to open"> <img src="docs/screenshots/app-hold-opening-done.png" width="300" alt="Filling, Opening..., Done"></p>
+
+### Messages with and without a call
+
+During a ring or a call, the message buttons speak at the door. Opening the app by hand goes straight into a call
+(video and audio). In the app's Settings, **When the app is opened** can be changed to **Messages screen (no video)**:
+Open door, the message buttons and "View and talk", with nothing streaming; a message holds the bus only while it
+plays.
+
+### History
+
+Settings > **Recent calls**: each ring with its photo, time and result (answered, declined, missed), and the
+visitor's description.
+
+<p><img src="docs/screenshots/app-history.png" width="260" alt="Recent calls"></p>
+
+### App settings and diagnostics
+
+<p><img src="docs/screenshots/app-settings-1.png" width="260" alt="App settings: when the app is opened, hold time"> <img src="docs/screenshots/app-settings-2.png" width="260" alt="App settings: diagnostics"></p>
+
+- **When the app is opened**: direct call, or the messages screen.
+- **Hold to confirm**: the hold time.
+- **Echo cancellation**, **Ring sound and vibration** (sound, vibration, ring during Do Not Disturb).
+- **Test the automatic opening**: checks that a ring can open the app over the lock screen.
+- **Diagnostics**: *Share call diagnostics* exports the log of the last calls (connection, tracks, audio and video
+  bytes; no keys or addresses). During a call, a long press on the timer shows it live.
+
+## Automations
+
+### Describe the visitor (for example with LLM Vision)
+
+`wibox_intercom_call.set_description` (`text`; optional `call_id`, the ring in progress by default; optional
+`intercom`) sends a text to the phones of that ring. The app shows it on the ringing screen as soon as it arrives,
+keeps it in the history and, if it comes after the answer, shows it in the call. It is also the `description` of the
+"Last ring" sensor. The integration calls no AI service itself. Example with
+[LLM Vision](https://github.com/valentinfrlch/ha-llmvision) (fill in your own provider):
+
+```yaml
+automation:
+  - alias: Describe who is at the door
+    triggers:
+      - trigger: event
+        event_type: wibox_intercom_call_ring
+    actions:
+      - action: llmvision.image_analyzer
+        data:
+          provider: YOUR_PROVIDER_ENTRY_ID
+          image_entity: [camera.my_intercom]
+          message: >-
+            In one short sentence, in Spanish, describe who is at the door and what they carry.
+          max_tokens: 60
+        response_variable: vision
+      - action: wibox_intercom_call.set_description
+        data:
+          text: "{{ vision.response_text }}"
+          call_id: "{{ trigger.event.data.ring }}"
+```
+
+### Speak at the door
+
+`wibox_intercom_call.play_message` speaks a text (`message`, with the default text to speech engine or `tts_engine`)
+or plays a sound (`media`: a `media-source://` id, an http(s) address or a file Home Assistant may read) through the
+camera's backchannel, processed as above. It returns when the message has ended (`{"seconds": ...}`), so a door
+opening after it in the same script waits for it. go2rtc must reach Home Assistant at its internal address.
+
+```yaml
+action: wibox_intercom_call.play_message
+data:
+  message: I am coming down.
+```
+
+`wibox_intercom_call.preview_message` (`media_player`, and `message` or `media`) plays the same audio on a media
+player instead, without the intercom.
+
+### Events and services
+
+- Events: `wibox_intercom_call_ring` (`ring`: the ring id), `wibox_intercom_call_answered` (`by`: phone, `intercom`,
+  `door`), `wibox_intercom_call_missed` (`reason`), `wibox_intercom_call_button` (a quick option pressed).
+- Services: `test_ring`, `send_doorbells`, `set_description`, `play_message`, `preview_message`.
+
+A ring counts as **answered** when a phone answers, the handset is picked up, the door is opened (or the door sensor
+turns on) or a quick option is used; **missed** on the intercom's timeout or hang-up events without an answer, or
+after "Missed after".
+
+### Entities
+
+Each intercom has a device with:
+
+- **Last ring** (`sensor.<intercom>_last_ring`, for example `sensor.portero_ultimo_timbrazo` in Spanish): the time of
+  the last ring; attributes `result` (`answered_phone`, `answered_handset`, `door_opened`, `missed`, or `ringing`),
+  `phone`, `duration` (seconds), `description` and `call_id`.
+- **Photo of the last ring** (`image.<intercom>_photo_of_the_last_ring`, `image.portero_foto_del_ultimo_timbrazo`).
+
+Both are kept across restarts. Entity ids depend on your language and intercom name. A card:
+
+<p><img src="docs/screenshots/ha-last-ring-card.png" width="380" alt="Last ring card (test camera)"></p>
+
+```yaml
+type: vertical-stack
+cards:
+  - type: picture-entity
+    entity: image.my_intercom_photo_of_the_last_ring
+    show_state: false
+    name: Last ring
+  - type: markdown
+    content: >-
+      {% set s = 'sensor.my_intercom_last_ring' %}
+      **{{ as_timestamp(states(s)) | timestamp_custom('%d/%m %H:%M') if states(s) not in ['unknown', 'unavailable'] else '-' }}**
+      - {{ state_attr(s, 'result') | replace('_', ' ') }}
+      {% if state_attr(s, 'phone') %}({{ state_attr(s, 'phone') }}){% endif %}
+      {% if state_attr(s, 'duration') %}, {{ state_attr(s, 'duration') }} s{% endif %}
+
+      {{ state_attr(s, 'description') or '' }}
+```
+
+## Troubleshooting
+
+**It does not ring on the phone.**
+Run *Test the automatic opening* in the app's Settings: if the test screen does not open within 10 s, give the
+**Home Assistant app** "Display over other apps" and set its battery to **unrestricted**. Check the phone is ticked in
+Phones and settings and paired (Configure > Send a test ring). If the ring is silent: Do Not Disturb needs alarms
+allowed and "Ring during Do Not Disturb" on; the app's Settings shows a warning when rings would be silent.
+
+**Black screen in the call (no video).**
+Check the camera plays in Home Assistant with the WebRTC Camera card (v3.7 or newer). Away from home: port 8555 TCP and
+UDP forwarded to go2rtc and its public candidate set, and Home Assistant's external URL working from outside and from
+home. A long press on the call timer shows the connection (ICE state, video frames): ICE failing points to the port or
+the NAT.
+
+**No audio.**
+No sound from the door: a call whose video plays but whose audio stays silent for 6 s is started again once; check the
+WiBox stream has audio. The visitor does not hear you: the firmware's backchannel must be enabled, the app needs the
+microphone permission, and if your voice sounds cut, turn off Echo cancellation. Share the call diagnostics when
+reporting it.
+
+**The preview link opens the dashboard or downloads a file.**
+Update the integration to 0.3.4 or newer: the link opens a player page in a new tab. Links last 10 minutes: submit the
+form with Preview ticked again for a new one.
+
+**Forms show old texts or fields after an update.**
+Restart Home Assistant after updating the integration, then reload the browser without its cache (Ctrl+Shift+R, or
+clear the Home Assistant app's frontend cache on a phone).
+
+**App updates.**
+Settings > About checks the GitHub releases and offers the new APK (allow "Install unknown apps" for WiBox Call). All
+releases are signed with the same key, so they install over the old one and keep the pairing. Upgrading the
+integration from v0.3.1 or older removes the old "Open door" quick option (the fixed button replaces it).
 
 ## How it works
 
@@ -43,263 +385,6 @@ A ring counts as **answered** when a phone answers, the handset is picked up (`e
 used. It is **missed** on `timeout`, `ring_ignored`, `hang_up_*` or the SIP end events without an answer, or after the
 ring timeout (60 s by default). When one phone answers the others stop ringing.
 
-## Requirements
-
-- A Fermax WiBox running the [cmos486/wibox-media](https://github.com/cmos486/wibox-media) firmware, with its MQTT
-  entities in Home Assistant (call event, camera, open door button and, optionally, the door unlocked sensor) and its
-  RTSP stream **with the audio backchannel** enabled, so the phone's voice reaches the door. Without the backchannel
-  you still get the ring, video, door audio and the open door button, but the visitor will not hear you.
-- Home Assistant 2026.x with the [Companion app](https://companion.home-assistant.io/) on each Android phone
-  (`notify.mobile_app_*`).
-- [WebRTC Camera](https://github.com/AlexxIT/WebRTC) (AlexxIT) **v3.7 or newer**, with its go2rtc able to play the
-  WiBox camera entity (including the backchannel).
-- For calls **away from home**: go2rtc's WebRTC port **8555 (TCP and UDP) forwarded** to it and its public address
-  known to go2rtc, for example:
-
-  ```yaml
-  webrtc:
-    listen: ":8555"
-    candidates:
-      - stun:8555          # or your.public.host:8555
-  ```
-
-  and Home Assistant reachable over HTTPS from outside (reverse proxy, Nabu Casa or similar), with that address set as
-  its **external URL** (Settings > System > Network). The phones are given the external URL, so it must also work from
-  home (NAT loopback or split DNS). Media goes directly between the phone and go2rtc (STUN only, no TURN): a carrier
-  with symmetric NAT can block it. If the
-  [wibox-intercom-video-card](https://github.com/cmos486/wibox-intercom-video-card) works remotely, this does too.
-- Android 8 or newer (arm64 or armv7 phones).
-
-## Install
-
-### Integration (HACS custom repository)
-
-1. HACS > Integrations > menu > Custom repositories: add `https://github.com/cmos486/wibox-intercom-call`, category
-   Integration. (Or copy `custom_components/wibox_intercom_call` into your `config/custom_components/` by hand.)
-2. Install "WiBox Intercom Call" and restart Home Assistant.
-3. Settings > Devices & services > Add integration > WiBox Intercom Call. Pick the call event entity, the camera, the
-   open door button, the door sensor (optional) and the phones to ring (none is ticked by default: pick your
-   phones, not watches, computers or wall tablets). Nothing is hard-coded: when a wibox-media device is found, its
-   entities are only pre-filled as suggestions, and any entity of the right kind can be chosen. The camera suggested is
-   the one on the WiBox's device, else (usually a Generic Camera playing `rtsp://<wibox-ip>:8554/live`) the one whose
-   stream source points at the WiBox's address, else the only camera named like the WiBox device. "Open door" is a fixed button of the app (hold to confirm), not a quick option.
-
-The integration creates a system user "WiBox Intercom Call" (group read-only, never shown in the login screen) whose
-only use is signing the signalling addresses. It is removed with the last intercom.
-
-### App
-
-1. Install `wiboxcall-<version>.apk` from the [releases](https://github.com/cmos486/wibox-intercom-call/releases)
-   (allow installing from your browser or file manager). The app checks these releases for updates (Settings > About)
-   and offers the newer APK; every release is signed with the same key, so it installs over the old one.
-2. Pair it (three steps, the screens say where each one happens):
-   1. **In Home Assistant**: the integration > Configure > Pair a phone, and choose the phone.
-   2. **On the phone**: WiBox Call > Settings > Pair this phone, and scan the QR code Home Assistant shows. Back in
-      Home Assistant, press Submit.
-   3. **In Home Assistant**: choose how this phone is alerted when someone rings: *Open the app* (recommended: call
-      screen over the lock screen; the Home Assistant app on the phone needs "Display over other apps"),
-      *Notification* (an alert with the picture, to tap) or *Both* (default: opens the app, the notification stays as
-      a backup). Then send the intercom to the phone (open the app now, or a notification to tap).
-3. In Home Assistant: Configure > Send a test ring.
-
-### Android permissions
-
-| Permission | Where | Why |
-|---|---|---|
-| Display over other apps | **Home Assistant app** (Settings > Apps > Home Assistant > Display over other apps) | Lets the Companion app open the call screen by itself (`command_activity`). Without it only the notification arrives. Check it with *Settings > Test the automatic opening* in the app (or Configure > *Test the automatic opening on a phone* in Home Assistant): the app's test screen must open within 10 seconds. If it does not, the app has a button to that permission screen. |
-| Notifications | WiBox Call and Home Assistant | Ring notification, missed call notification. |
-| Microphone | WiBox Call | Push-to-talk. Without it the call is listen-only. |
-| Install unknown apps | your browser / WiBox Call | Installing the APK and, later, its updates. |
-| Alarms in Do Not Disturb | System > Do Not Disturb > Alarms | The ring plays on the alarm stream; with "Ring during Do Not Disturb" on in the app it also rings in DND if alarms are allowed. |
-| Battery: unrestricted | Home Assistant app | So its push channel is not delayed. |
-
-### Diagnostics
-
-If a call misbehaves (for example video but no door audio), a long press on the call's timer shows the live
-connection stats (ICE state, tracks, video frames, incoming audio bytes and level), and *Settings > Diagnostics >
-Share call diagnostics* exports the log of the last calls (no keys or addresses). A call whose video plays but whose
-audio stays silent for 6 seconds is started again automatically, once.
-
-### Call length and the intercom bus
-
-A call holds the intercom's bus line while it is open, so the app hangs up by itself: after the **maximum call
-length** set in Home Assistant (default 150 s, warning 10 s before, with one "Keep going"), when the screen is left
-(background, screen off; it calls again when you come back), and after 20 s without network. With the wibox-media
-firmware, keep the maximum call length 30 s under its `rtsp_intercom_line_max_seconds` (firmware default 180, so the
-app's default is 150): the app always hangs up first, and the firmware stays the safety net for other viewers. See `docs/DESIGN.md`, "The intercom bus".
-
-## Settings (Configure in Home Assistant)
-
-- **Phones and settings**: phones to ring; how to alert phones without their own choice from pairing (open the app,
-  notification, both: default both); missed
-  after N seconds; **maximum call length** (default 150 s, 30-600: the app hangs up after it); **live video while ringing** (default off: the ringing phone shows the snapshot and the video starts
-  when you answer. Turning it on gives live video while it rings, but with wibox-media a video viewer can hold the
-  intercom bus line and stop the indoor monitor from answering); ICE servers (default `stun:stun.cloudflare.com:3478`); an optional image entity used for the
-  snapshot when the camera gives none; optional Frigate address and camera for the recording link in the history.
-- **Open door**: a big fixed button (hold to confirm) on the ring, call and main screens of the app, pressing the
-  intercom's open door entity chosen when it was added. It is not a quick option. Upgrading from v0.3.1 or older
-  removes the "Open door" quick option that setup used to add (an action pressing that same entity); your other
-  options stay.
-- **Quick options**: up to four buttons on the ring and call screens, for messages and actions (also when the call screen is opened by hand),
-  of two kinds: an **action** (any Home Assistant action, optionally hold to confirm) or a **message** at the door
-  (see "Messages through the intercom's loudspeaker"). The phone only knows their label, icon and kind.
-- **Pair a phone**, **Send a test ring**, **Test the automatic opening on a phone** (the phone's Home Assistant app is
-  asked to open WiBox Call's test screen; the result is kept in the app's Settings).
-
-Services: `wibox_intercom_call.test_ring`, `wibox_intercom_call.send_doorbells`,
-`wibox_intercom_call.set_description`, `wibox_intercom_call.play_message` (below). Events:
-`wibox_intercom_call_ring`, `wibox_intercom_call_answered` (`by`: phone, `intercom`, `door`),
-`wibox_intercom_call_missed` (`reason`), `wibox_intercom_call_button`.
-
-## Description of the visitor (for example from an AI)
-
-`wibox_intercom_call.set_description` (`text`; optional `call_id`, the ring in progress by default; optional
-`intercom`) sends a text to the phones of that ring over their encrypted channel. The app shows it under the
-intercom's name on the ringing screen as soon as it arrives (nothing waits for it), keeps it in the ring's history,
-and, if it comes after the answer, shows it on the call screen. It is also the `description` of the "Last ring"
-sensor. The integration does not call any AI service: it only carries the text. Example with
-[LLM Vision](https://github.com/valentinfrlch/ha-llmvision) (fill in your own provider):
-
-```yaml
-automation:
-  - alias: Describe who is at the door
-    triggers:
-      - trigger: event
-        event_type: wibox_intercom_call_ring
-    actions:
-      - action: llmvision.image_analyzer
-        data:
-          provider: YOUR_PROVIDER_ENTRY_ID
-          image_entity: [camera.my_intercom]
-          message: >-
-            In one short sentence, in Spanish, describe who is at the door and what they carry.
-          max_tokens: 60
-        response_variable: vision
-      - action: wibox_intercom_call.set_description
-        data:
-          text: "{{ vision.response_text }}"
-          call_id: "{{ trigger.event.data.ring }}"
-```
-
-The phone asks for it while it rings (every 2 s) and for up to about 3 minutes after the answer (every 3 s), so a
-description that takes a few seconds still arrives.
-
-## Messages through the intercom's loudspeaker
-
-`wibox_intercom_call.play_message` speaks a text (`message`, with Home Assistant's text to speech: the default engine,
-or `tts_engine`) or plays a sound file (`media`: a `media-source://` id, an http(s) address, or a file Home Assistant
-may read) at the door, through the camera's two-way audio:
-
-- the audio is converted to PCMA (G.711 A-law) 8 kHz mono and **cut at 15 seconds**;
-- it goes to the go2rtc server AlexxIT/WebRTC uses (its configured address, else `http://localhost:1984`), which
-  plays it to the camera's ONVIF backchannel (`POST /api/streams?dst=<camera entity>&src=...`);
-- the action returns when the message has ended (`{"seconds": ...}`), so a door opening after it in the same script
-  waits for it.
-
-**While a message plays, the intercom's bus (VDS line) is busy**, as during a call: the RTSP session to the WiBox is
-open from the start of the message until about a second after its end, and then closed. Keep messages short. Whether
-the WiBox panel plays audio when no call is active has not been tested on a real intercom yet (see docs/REPORT.md).
-go2rtc must reach Home Assistant at its internal address (Settings > System > Network) to fetch the message.
-
-```yaml
-action: wibox_intercom_call.play_message
-data:
-  message: Ahora bajo.
-```
-
-### Message quick options
-
-Configure > Quick options lists your options and, while there is room (four at most), "+ Ready-made messages",
-"+ Own message" and "+ Action". Each message is listed as its button **label** (short) and, in quotes, the full
-**text** it says, so you can check the text is the one you want. A speaker marks a message and a speaker with a door
-marks **message + open the door**. "Ready-made messages" is a list with tick boxes: tick several (as many as there
-are free places) and each then opens in turn to check or change its label and text. Nothing is set up by itself.
-Ready-made (in the language of Home Assistant: English, Spanish or Catalan):
-
-| | Message (Spanish) | Opens the door |
-|---|---|---|
-| 1 | Ahora bajo. | no |
-| 2 | Un momento, por favor. | no |
-| 3 | Le abro. | yes |
-| 4 | No estamos en casa. Le abro, d&eacute;jelo dentro del portal, gracias. | yes |
-| 5 | No estamos en casa. D&eacute;jelo en el buz&oacute;n, gracias. | no |
-| 6 | No estamos en casa. Si necesita firma, deje el aviso en el buz&oacute;n, gracias. | no |
-| 7 | No estamos en casa. Por favor, vuelva m&aacute;s tarde. | no |
-| 8 | No nos interesa, gracias. | no |
-
-A message option speaks the message and, with **Message + open the door**, opens the door when the message has
-ended, after **Wait before opening** (default 1 s, 0-5 s: the lock's noise would otherwise cover the end of the
-message). Options that open the door always need hold to confirm.
-
-**Hold to confirm** (the fixed "Open door" button, options that open the door and actions marked so): the button
-says "Hold" under its name. Holding fills it; when full (1 s by default, 0.5-2 s in the app's Settings, "Hold to
-confirm") the phone vibrates, the button shows "Opening..." and then "Done". A short tap does nothing but explain:
-a short vibration, "Hold to open" on the button for a moment and the fill running back.
-
-**Opening the app by hand** (not from a ring) goes straight into the call (video and audio), with the fixed
-"Open door" button and the quick options (messages, message + open the door, actions). In the app's Settings, "When
-the app is opened" can be changed to **Messages screen (no video)**: "Open door", the message buttons and "View and
-talk", with nothing streaming (a message holds the intercom's bus only while it plays).
-
-The app asks Home Assistant for the intercom's current quick options, name and open door button (over the sealed
-channel) whenever it opens or comes back to the foreground: changes in Configure need no ring and no
-`send_doorbells`.
-
-**Previews (the intercom is not used, nothing goes to go2rtc)**:
-
-- In the form of each message option, tick **Preview**: submitting makes the same audio as `play_message` (same
-  processing, below) and shows a step with a signed link (valid 10 minutes) that opens, in a new tab, a small page
-  playing it in the browser you are configuring with. Submitting that step brings back the form with what you typed,
-  to confirm or change it.
-- **Listen on** (a media player, optional) also plays the preview there: a speaker, or a browser with
-  [browser_mod](https://github.com/thomasloven/hass-browser_mod), which makes a browser a media player.
-- The action `wibox_intercom_call.preview_message` (`media_player`, and `message` or `media`, optional `tts_engine`)
-  does the same on a media player from scripts.
-
-**How messages sound** (the same for `play_message`, message options and every preview):
-
-- **Voice speed** (Configure > Phones and settings, default 0.8x, 0.6-1.2): if the text to speech engine has a speed
-  option (`speed`, or Piper-style `length_scale`) it is used; otherwise the audio is slowed down with ffmpeg keeping
-  the pitch. Piper through Wyoming has no speed option in Home Assistant, so it is slowed down by ffmpeg.
-- Voice band 300-3400 Hz before going down to 8 kHz, a gentle compressor, then the peak normalised to -3 dBFS (no
-  clipping).
-- 0.4 s of silence before the voice (so the intercom's line opens its audio without eating the start) and 0.2 s
-  after. The door of a "message + open the door" option opens after all of it (and the wait).
-- **Say each message**: once (default) or twice with 0.7 s between, only if both fit in 15 s.
-- Always at most 15 s.
-
-Remember: `play_message` and every message option hold the intercom's bus (VDS line) while the message plays.
-
-## The last ring in Home Assistant
-
-Each intercom has a device with:
-
-- **Last ring** (`sensor.<intercom>_last_ring`): the time of the last ring; attributes `result` (`answered_phone`,
-  `answered_handset`, `door_opened`, `missed`, or `ringing` while it rings), `phone` (the phone that answered, when
-  it was one of the paired phones), `duration` (seconds the answered call lasted, once the WiBox says it ended),
-  `description` (from `set_description`) and `call_id`;
-- **Photo of the last ring** (`image.<intercom>_photo_of_the_last_ring`): the snapshot taken when it rang.
-
-Both are kept across restarts. Entity ids depend on your language and intercom name. A dashboard card:
-
-```yaml
-type: vertical-stack
-cards:
-  - type: picture-entity
-    entity: image.my_intercom_photo_of_the_last_ring
-    show_state: false
-    name: Last ring
-  - type: markdown
-    content: >-
-      {% set s = 'sensor.my_intercom_last_ring' %}
-      **{{ as_timestamp(states(s)) | timestamp_custom('%d/%m %H:%M') if states(s) not in ['unknown', 'unavailable'] else '-' }}**
-      - {{ state_attr(s, 'result') | replace('_', ' ') }}
-      {% if state_attr(s, 'phone') %}({{ state_attr(s, 'phone') }}){% endif %}
-      {% if state_attr(s, 'duration') %}, {{ state_attr(s, 'duration') }} s{% endif %}
-
-      {{ state_attr(s, 'description') or '' }}
-```
-
 ## Security
 
 - Each phone has its own 256-bit key (QR pairing, kept in the Android Keystore). Everything Home Assistant sends to a
@@ -320,6 +405,14 @@ python3 scripts/signalling_check.py --help                   # WebRTC signalling
 ```
 
 Design notes: [docs/DESIGN.md](docs/DESIGN.md). Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Status and test report: [docs/REPORT.md](docs/REPORT.md).
+
+## En espanol
+
+WiBox Intercom Call hace que el timbre de la calle suene en tu Android como una llamada: pantalla sobre el bloqueo,
+video, hablar, abrir la puerta (manteniendo pulsado) y mensajes hablados en la puerta. Necesitas el firmware
+wibox-media con backchannel, WebRTC Camera (AlexxIT) 3.7 o superior, la app Companion de Home Assistant y, para usarlo
+fuera de casa, el puerto 8555 de go2rtc accesible. Guia rapida con los pasos esenciales:
+[docs/GUIA.md](docs/GUIA.md).
 
 ## WiBox family
 

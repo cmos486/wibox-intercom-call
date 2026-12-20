@@ -434,3 +434,16 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   applies without reopening the screen. Alternative: a fixed time (it was 0.7 s). Reason: asked for.
 - **Vibration** through the Vibrator service as well as view haptics, since view haptics can be off system-wide.
 - Only the app changes; the integration keeps its version number moving with the release (0.3.5) for one tag.
+
+## User manual and screenshots (v0.3.6)
+
+- **Phone screenshots** from the real phone, in Spanish (the language it runs in), with the status bar cropped and the
+  camera image blurred (pixelated, then a strong Gaussian blur) wherever it appears: ringing thumbnail, call video,
+  history photo. Alternative: replace the picture with go2rtc's test image (would show a screen that never happens).
+  Reason: real screens, nothing recognisable.
+- **"Opening... / Done" and "Code read"** from the emulator with the fake Home Assistant: on the real phone the first
+  would open the real door and the second would store a fake pairing.
+- **Home Assistant screenshots** from the canary's Docker Home Assistant (2026.12.3) with Playwright, in English, with
+  a template button standing in for the open door button and go2rtc's test pattern as the camera.
+- **Installation** described as a HACS custom repository (the integration is not in the default HACS list).
+- **Version 0.3.6** for both parts with no code change, so the release tag matches the manifest and the app.

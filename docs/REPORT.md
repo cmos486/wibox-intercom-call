@@ -375,3 +375,16 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
     the button was built) and was fixed to read it at each press.
 - **Not tested**: on a real phone (how the vibrations feel), the message + open the door button on screen (same
   code path as the fixed button, not in the fake config).
+
+## v0.3.6: user manual and screenshots
+
+- README reorganised for third parties (what you need, installation, setup, daily use, automations, troubleshooting),
+  with 19 screenshots in `docs/screenshots/` (all under 300 KB), and a Spanish quick guide in `docs/GUIA.md`.
+- Screenshots: phone (motorola edge 70, app 0.3.5): ringing over the lock screen (a test ring sent by the owner from
+  Home Assistant, declined from the phone without answering), call with video, short tap hint on Open door, messages
+  screen, settings (two), history; emulator with the fake Home Assistant: fill / Opening... / Done, Code read; Home
+  Assistant (canary Docker, Playwright): add the intercom, Configure menu, quick options, ready-made messages, a
+  message that opens the door, message form with Preview, preview step, preview page, Phones and settings, a card
+  with the last ring sensor and photo.
+- Every screenshot with a camera image (ringing thumbnail, call video, history photo) was blurred and checked by eye.
+- No code change; the version number only.
