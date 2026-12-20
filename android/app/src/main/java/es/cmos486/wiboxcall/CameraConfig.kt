@@ -2,8 +2,13 @@ package es.cmos486.wiboxcall
 
 import org.json.JSONObject
 
-/** A shortcut on the ringing and call screens: how it is drawn. What it does is kept in Home Assistant. */
-data class QuickOption(val id: Int, val label: String, val icon: String, val hold: Boolean)
+/**
+ * A shortcut on the ringing, call and main screens: how it is drawn. What it does is kept in Home Assistant; the phone
+ * only knows whether it speaks a message at the door ([message]) and whether it opens the door after it ([door]).
+ */
+data class QuickOption(val id: Int, val label: String, val icon: String, val hold: Boolean, val message: Boolean = false, val door: Boolean = false) {
+    companion object { const val MAX = 4 }
+}
 
 /** Where the call's WebRTC signalling goes: a signed path on Home Assistant, valid until [expires] (unix seconds). */
 data class WebRtcConfig(val wsPath: String, val expires: Long, val iceServers: List<String>) {
@@ -50,9 +55,9 @@ data class CameraConfig(val id: String, val name: String, val ring: Boolean = fa
 
         private fun quick(root: JSONObject): List<QuickOption> {
             val array = root.optJSONArray("buttons") ?: return emptyList()
-            return (0 until minOf(array.length(), 3)).map { i ->
+            return (0 until minOf(array.length(), QuickOption.MAX)).map { i ->
                 val o = array.getJSONObject(i)
-                QuickOption(o.getInt("id"), o.getString("label"), o.optString("icon", "door"), o.optBoolean("hold", false))
+                QuickOption(o.getInt("id"), o.getString("label"), o.optString("icon", "door"), o.optBoolean("hold", false), o.optBoolean("msg", false), o.optBoolean("door", false))
             }
         }
     }

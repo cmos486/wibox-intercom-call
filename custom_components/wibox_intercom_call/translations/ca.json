@@ -52,7 +52,7 @@
       },
       "quick": {
         "title": "Opcions r\u00e0pides",
-        "description": "Dreceres a les pantalles de timbre i trucada (fins a tres). Tria'n una per canviar-la, + per afegir-ne una, o una de feta (\ud83d\udd0a) que diu un missatge a la porta: la veur\u00e0s plena abans de desar-la.",
+        "description": "Dreceres a les pantalles de timbre, trucada i principal (fins a quatre). Tria'n una per canviar-la, + Acci\u00f3 per a qualsevol acci\u00f3 de Home Assistant, + Missatge per a un missatge a la porta, o un missatge ja fet: \ud83d\udd0a diu un missatge, \ud83d\udd0a\ud83d\udeaa el diu i despr\u00e9s obre la porta. El veur\u00e0s ple, i podr\u00e0s canviar el text, abans de desar-lo.",
         "data": {
           "slot": "Opci\u00f3"
         }
@@ -99,6 +99,24 @@
         "description": "A Home Assistant. Es demana a l\u2019app de Home Assistant del m\u00f2bil triat que obri la pantalla de prova de WiBox Call, igual que un timbre obre l\u2019app. Si no apareix al m\u00f2bil en uns 10 segons: al m\u00f2bil, Configuraci\u00f3 d\u2019Android > Aplicacions > Home Assistant > Mostra sobre altres apps ha d\u2019estar perm\u00e8s, i l\u2019\u00fas de bateria hauria de ser Sense restriccions.",
         "data": {
           "phone": "M\u00f2bil"
+        }
+      },
+      "quick_message": {
+        "title": "Missatge a la porta",
+        "description": "Diu el missatge per l'altaveu del porter (15 s com a m\u00e0xim; el bus del porter queda ocupat mentre sona). Amb \"Missatge + obrir porta\", diu el missatge i, quan acaba (amb l'espera configurada a sota), obre la porta; sempre demana mantenir premut per confirmar.",
+        "data": {
+          "label": "Nom",
+          "message": "Missatge",
+          "icon": "Icona",
+          "open_door": "Missatge + obrir porta",
+          "open_delay": "Espera abans d'obrir",
+          "hold": "Mantenir premut per confirmar",
+          "remove": "Treure aquesta opci\u00f3"
+        },
+        "data_description": {
+          "open_door": "Diu el missatge i, quan acaba (amb l'espera configurada), obre la porta.",
+          "open_delay": "Despr\u00e9s del missatge, abans d'obrir (0-5 s): el soroll del pany taparia el final del missatge.",
+          "hold": "Sempre activat a les opcions que obren la porta."
         }
       }
     },

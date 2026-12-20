@@ -19,7 +19,7 @@ CONF_QUICK = "quick_options"  # up to MAX_QUICK shortcuts shown on the ringing a
 CONF_FRIGATE_URL = "frigate_url"  # optional: the app links the recording around a ring
 CONF_FRIGATE_CAMERA = "frigate_camera"
 
-MAX_QUICK = 3
+MAX_QUICK = 4
 QUICK_ICONS = ("door", "gate", "light", "lock", "bell", "power", "garage")
 APP_MESSAGE_WINDOW = 120  # seconds a message from the app may differ from the clock
 APP_NONCE_KEEP = 600  # seconds a message id is remembered, so a copy of a message does nothing

@@ -30,10 +30,18 @@ class QuickChip(context: Context, private val option: QuickOption, private val h
         background = Ui.surface(context, Ui.SURFACE2, 18, Ui.OUTLINE)
         if (horizontal) setPadding((18 * d).toInt(), (14 * d).toInt(), (18 * d).toInt(), (14 * d).toInt()) else setPadding((8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt())
         setWillNotDraw(false)
-        val id = resources.getIdentifier("ic_q_${option.icon}", "drawable", context.packageName)
-        icon.setImageResource(if (id != 0) id else R.drawable.ic_q_bell)
-        label.apply { text = option.label; textSize = if (horizontal) 17f else 13f; setTextColor(Ui.TEXT); gravity = if (horizontal) Gravity.START else Gravity.CENTER; maxLines = 2 }
-        addView(icon, LayoutParams((26 * d).toInt(), (26 * d).toInt()))
+        setIcon()
+        label.apply {
+            text = option.label; textSize = if (horizontal) 17f else 13f; setTextColor(Ui.TEXT); gravity = if (horizontal) Gravity.START else Gravity.CENTER
+            maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        // A message is marked with a speaker; one that opens the door after it, with a speaker and a door.
+        val icons = LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            addView(icon, LayoutParams((26 * d).toInt(), (26 * d).toInt()))
+            if (option.message && option.door) addView(ImageView(context).apply { setImageResource(R.drawable.ic_q_door) }, LayoutParams((22 * d).toInt(), (22 * d).toInt()).apply { marginStart = (4 * d).toInt() })
+        }
+        addView(icons, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         addView(label, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { if (horizontal) marginStart = (16 * d).toInt() else topMargin = (6 * d).toInt() })
         contentDescription = option.label
         if (!option.hold) setOnClickListener { onPress(this) }
@@ -86,29 +94,31 @@ class QuickChip(context: Context, private val option: QuickOption, private val h
             icon.setImageResource(R.drawable.ic_check)
             icon.imageTintList = android.content.res.ColorStateList.valueOf(Ui.GREEN)
             restore?.let { removeCallbacks(it) }
-            restore = Runnable {
-                val id = resources.getIdentifier("ic_q_${option.icon}", "drawable", context.packageName)
-                icon.setImageResource(if (id != 0) id else R.drawable.ic_q_bell)
-                icon.imageTintList = null
-            }.also { postDelayed(it, 1400) }
+            restore = Runnable { setIcon(); icon.imageTintList = null }.also { postDelayed(it, 1400) }
         }
         isEnabled = true
+    }
+
+    private fun setIcon() {
+        if (option.message) { icon.setImageResource(R.drawable.ic_speaker); return }
+        val id = resources.getIdentifier("ic_q_${option.icon}", "drawable", context.packageName)
+        icon.setImageResource(if (id != 0) id else R.drawable.ic_q_bell)
     }
 
     private companion object { const val HOLD_MILLIS = 700L }
 }
 
-/** Up to three shortcuts side by side. */
+/** Up to four shortcuts side by side (or one under another). */
 class QuickRow(context: Context, private val vertical: Boolean = false) : LinearLayout(context) {
-    init { orientation = if (vertical) VERTICAL else HORIZONTAL }
+    init { orientation = if (vertical) VERTICAL else HORIZONTAL; isBaselineAligned = false }
 
     fun set(options: List<QuickOption>, onPress: (QuickOption, QuickChip) -> Unit) {
         removeAllViews()
         val d = resources.displayMetrics.density
-        for ((i, option) in options.take(3).withIndex()) {
+        for ((i, option) in options.take(QuickOption.MAX).withIndex()) {
             val chip = QuickChip(context, option, horizontal = vertical) { c -> onPress(option, c) }
             if (vertical) addView(chip, LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP_CONTENT).apply { if (i > 0) topMargin = (8 * d).toInt() })
-            else addView(chip, LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = (8 * d).toInt() })
+            else addView(chip, LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) marginStart = (8 * d).toInt() })  // one height for all
         }
         visibility = if (options.isEmpty()) GONE else VISIBLE
     }

@@ -140,4 +140,7 @@
     <string name="open_test_not_sent">No se pudo pedir la prueba: %1$s</string>
     <string name="pair_again">vuelve a emparejar este m\u00f3vil</string>
     <string name="open_test_old_integration">La prueba necesita WiBox Intercom Call 0.1.8 o posterior en Home Assistant: actualiza la integraci\u00f3n y vuelve a probar.</string>
+    <string name="home_messages">Mensajes a la puerta</string>
+    <string name="home_hint">Env\u00eda un mensaje a la puerta sin abrir el v\u00eddeo: el bus del portero solo se ocupa mientras suena el mensaje.</string>
+    <string name="view_and_talk">Ver y hablar</string>
 </resources>

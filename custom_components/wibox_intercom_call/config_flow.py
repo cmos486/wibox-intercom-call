@@ -39,7 +39,24 @@ from .const import (
     RING_MODES,
 )
 from .crypto import pairing_code
-from .quick import PRESETS, normalize_url, open_door_option, preset_option
+from .quick import (
+    DEFAULT_OPEN_DELAY,
+    OPEN_DELAY_RANGE,
+    PRESETS,
+    is_message,
+    marked_label,
+    message_option,
+    normalize_url,
+    open_door_option,
+    preset_option,
+)
+
+# The two "add" rows of the quick options list: (an action, a message).
+NEW_OPTION = {
+    "en": ("+ Action", "+ \U0001f50a Message"),
+    "es": ("+ Acci\u00f3n", "+ \U0001f50a Mensaje"),
+    "ca": ("+ Acci\u00f3", "+ \U0001f50a Missatge"),
+}
 from .ring import async_open_test, async_ring, async_send_doorbells, text
 
 
@@ -217,34 +234,45 @@ class WiboxCallOptionsFlow(OptionsFlow):
         return self.async_create_entry(data={**self.config_entry.options, CONF_QUICK: sorted(options, key=lambda o: o["id"])})
 
     async def async_step_quick(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Pick a quick option to change, or add one (up to three)."""
+        """Pick a quick option to change, or add one (up to MAX_QUICK): an action, a message, or a ready-made message."""
         options = self._quick()
-        presets = {
-            key: option
-            for key in PRESETS
-            if (option := preset_option(key, self.hass.config.language or "en", self.config_entry.entry_id, self.config_entry.data.get(CONF_OPEN_DOOR)))
-        }
+        language = (self.hass.config.language or "en").split("-")[0]
+        presets = {key: option for key in PRESETS if (option := preset_option(key, language, self.config_entry.data.get(CONF_OPEN_DOOR)))}
         if user_input is not None:
             slot = user_input["slot"]
-            self._preset = presets.get(slot.removeprefix("preset_")) if slot.startswith("preset_") else None
-            self._slot = None if slot == "new" or self._preset else int(slot)
-            return await self.async_step_quick_edit()
-        choices = [selector.SelectOptionDict(value=str(o["id"]), label=o["label"]) for o in options]
+            self._preset = None
+            self._slot = None
+            if slot.startswith("preset_"):
+                self._preset = presets.get(slot.removeprefix("preset_"))
+                return await self.async_step_quick_message()
+            if slot == "new_message":
+                return await self.async_step_quick_message()
+            if slot == "new":
+                return await self.async_step_quick_edit()
+            self._slot = int(slot)
+            current = next((o for o in options if o["id"] == self._slot), {})
+            return await (self.async_step_quick_message() if is_message(current) else self.async_step_quick_edit())
+        choices = [selector.SelectOptionDict(value=str(o["id"]), label=marked_label(o)) for o in options]
         if len(options) < MAX_QUICK:
-            choices.append(selector.SelectOptionDict(value="new", label="+"))
-            # Ready-made: a recorded message at the door (and, for some, the door opened after it).
-            choices += [selector.SelectOptionDict(value=f"preset_{key}", label=f"+ \U0001f50a {option['label']}") for key, option in presets.items()]
+            new_action, new_message = NEW_OPTION.get(language, NEW_OPTION["en"])
+            choices.append(selector.SelectOptionDict(value="new", label=new_action))
+            choices.append(selector.SelectOptionDict(value="new_message", label=new_message))
+            # Ready-made messages: a speaker, and a door for the ones that open it after the message.
+            choices += [selector.SelectOptionDict(value=f"preset_{key}", label=f"+ {marked_label(option)}") for key, option in presets.items()]
         schema = vol.Schema({vol.Required("slot", default=choices[0]["value"]): selector.SelectSelector(selector.SelectSelectorConfig(options=choices, mode=selector.SelectSelectorMode.LIST))})
         return self.async_show_form(step_id="quick", data_schema=schema)
+
+    def _new_id(self, options: list[dict[str, Any]]) -> int:
+        return self._slot or next(i for i in range(1, MAX_QUICK + 1) if i not in {o["id"] for o in options})
 
     async def async_step_quick_edit(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The look of a quick option and the Home Assistant action it runs."""
         options = self._quick()
-        current = next((o for o in options if o["id"] == self._slot), self._preset or {})
+        current = next((o for o in options if o["id"] == self._slot), {})
         if user_input is not None:
             if user_input.get("remove") and self._slot is not None:
                 return self._save_quick([o for o in options if o["id"] != self._slot])
-            option_id = self._slot or next(i for i in range(1, MAX_QUICK + 1) if i not in {o["id"] for o in options})
+            option_id = self._new_id(options)
             option = {"id": option_id, "label": user_input["label"].strip(), "icon": user_input["icon"], "hold": user_input["hold"], "action": user_input["action"]}
             return self._save_quick([o for o in options if o["id"] != option_id] + [option])
         fields: dict[Any, Any] = {
@@ -258,6 +286,37 @@ class WiboxCallOptionsFlow(OptionsFlow):
         if self._slot is not None:
             fields[vol.Optional("remove", default=False)] = bool
         return self.async_show_form(step_id="quick_edit", data_schema=vol.Schema(fields))
+
+    async def async_step_quick_message(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A message at the door and, optionally, the door opened when it has ended (after the wait)."""
+        options = self._quick()
+        current = next((o for o in options if o["id"] == self._slot), None) or self._preset or {}
+        can_open = bool(self.config_entry.data.get(CONF_OPEN_DOOR))
+        if user_input is not None:
+            if user_input.get("remove") and self._slot is not None:
+                return self._save_quick([o for o in options if o["id"] != self._slot])
+            open_door = bool(user_input.get("open_door")) and can_open
+            option = message_option(user_input["label"].strip(), user_input["message"].strip(), open_door, float(user_input.get("open_delay", DEFAULT_OPEN_DELAY)), user_input["icon"])
+            if not open_door:
+                option["hold"] = bool(user_input.get("hold", False))
+            option_id = self._new_id(options)
+            return self._save_quick([o for o in options if o["id"] != option_id] + [{"id": option_id, **option}])
+        fields: dict[Any, Any] = {
+            vol.Required("label", default=current.get("label", "")): str,
+            vol.Required("message", default=current.get("message", "")): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+            vol.Required("icon", default=current.get("icon", "bell")): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=list(QUICK_ICONS), translation_key="quick_icon", mode=selector.SelectSelectorMode.DROPDOWN)
+            ),
+        }
+        if can_open:
+            fields[vol.Required("open_door", default=bool(current.get("open_door", False)))] = bool
+            fields[vol.Required("open_delay", default=float(current.get("open_delay", DEFAULT_OPEN_DELAY)))] = selector.NumberSelector(
+                selector.NumberSelectorConfig(min=OPEN_DELAY_RANGE[0], max=OPEN_DELAY_RANGE[1], step=0.5, unit_of_measurement="s", mode=selector.NumberSelectorMode.SLIDER)
+            )
+        fields[vol.Required("hold", default=bool(current.get("hold", False)))] = bool
+        if self._slot is not None:
+            fields[vol.Optional("remove", default=False)] = bool
+        return self.async_show_form(step_id="quick_message", data_schema=vol.Schema(fields))
 
     async def async_step_test_ring(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Send a test ring to the chosen phones, the way a real one arrives with the current ring mode."""

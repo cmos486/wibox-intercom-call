@@ -136,11 +136,9 @@ app's default is 150): the app always hangs up first, and the firmware stays the
   when you answer. Turning it on gives live video while it rings, but with wibox-media a video viewer can hold the
   intercom bus line and stop the indoor monitor from answering); ICE servers (default `stun:stun.cloudflare.com:3478`); an optional image entity used for the
   snapshot when the camera gives none; optional Frigate address and camera for the recording link in the history.
-- **Quick options**: up to three buttons on the ring and call screens, each running any Home Assistant action, optionally
-  hold to confirm. The phone only knows their label and icon. Ready-made ones that speak a message at the door
-  (marked with a speaker, none set up by itself): "Coming down", "We are not at home, leave it in the mailbox", and
-  "We are not at home, I'll open, leave it on the stairs" (this one opens the door after the message, with hold to
-  confirm). Picking one fills in the form; you can change the text before saving.
+- **Quick options**: up to four buttons on the ring and call screens (also when the call screen is opened by hand),
+  of two kinds: an **action** (any Home Assistant action, optionally hold to confirm) or a **message** at the door
+  (see "Messages through the intercom's loudspeaker"). The phone only knows their label, icon and kind.
 - **Pair a phone**, **Send a test ring**, **Test the automatic opening on a phone** (the phone's Home Assistant app is
   asked to open WiBox Call's test screen; the result is kept in the app's Settings).
 
@@ -204,6 +202,35 @@ action: wibox_intercom_call.play_message
 data:
   message: Ahora bajo.
 ```
+
+### Message quick options
+
+Configure > Quick options lists your options and, while there is room (four at most), "+ Action", "+ Message" and
+the ready-made messages. Nothing is set up by itself: pick one, change the label or the text if you like, and save.
+In the list a speaker marks a message and a speaker with a door marks **message + open the door**. Ready-made (in
+the language of Home Assistant: English, Spanish or Catalan):
+
+| | Message (Spanish) | Opens the door |
+|---|---|---|
+| 1 | Ahora bajo. | no |
+| 2 | Un momento, por favor. | no |
+| 3 | Le abro. | yes |
+| 4 | No estamos en casa. Le abro, d&eacute;jelo dentro del portal, gracias. | yes |
+| 5 | No estamos en casa. D&eacute;jelo en el buz&oacute;n, gracias. | no |
+| 6 | No estamos en casa. Si necesita firma, deje el aviso en el buz&oacute;n, gracias. | no |
+| 7 | No estamos en casa. Por favor, vuelva m&aacute;s tarde. | no |
+| 8 | No nos interesa, gracias. | no |
+
+A message option speaks the message and, with **Message + open the door**, opens the door when the message has
+ended, after **Wait before opening** (default 1 s, 0-5 s: the lock's noise would otherwise cover the end of the
+message). Options that open the door always need hold to confirm.
+
+**Messages without a call**: when the app is opened by hand (not by a ring) on an intercom that has message options,
+it shows its main screen: the message buttons and "View and talk". Nothing streams there (no video, no WebRTC): a
+message holds the intercom's bus only while it plays. "View and talk" starts the call as before. Without message
+options the app opens straight into the call, as before.
+
+Remember: `play_message` and every message option hold the intercom's bus (VDS line) while the message plays.
 
 ## The last ring in Home Assistant
 

@@ -22,7 +22,7 @@ object QuickClient {
     }
 
     /** Blocking: call from a thread. */
-    fun press(config: CameraConfig, optionId: Int): Result = send(config, "button") { it.put("button", optionId) }.first
+    fun press(config: CameraConfig, optionId: Int): Result = send(config, "button", readSeconds = 45) { it.put("button", optionId) }.first  // a message (up to 15 s), the wait, the door
 
     /** This phone answered the ring: Home Assistant tells the other phones to stop. Blocking. */
     fun answered(config: CameraConfig): Result = send(config, "answered") { it.put("ring", config.ringId) }.first

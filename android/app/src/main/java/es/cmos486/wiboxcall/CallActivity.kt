@@ -877,6 +877,25 @@ class CallActivity : Activity() {
             is Doorbell.Result.Choose -> { showChooser(found.cameras); return }
             Doorbell.Result.None -> { showNoCamera(getString(R.string.not_configured)); return }
         }
+        // Opened by hand (not by a ring) on an intercom with message options: the main screen, with no video and no
+        // WebRTC, so a message can be sent to the door without holding the bus. "View and talk" starts the call.
+        val opensHome = !resolved.let { it is Doorbell.Result.Found && it.fromIntent } && !intent.getBooleanExtra("test_ring", false)
+        if (opensHome && !ringing && config.quick.any { it.message }) { showHome(config); return }
+        startCall(resolved, config)
+    }
+
+    /** The main screen of an intercom: its name, the message options, and a button to view and talk. Nothing streams. */
+    private fun showHome(config: CameraConfig) {
+        showEmpty(R.drawable.ic_speaker, getString(R.string.home_hint), getString(R.string.view_and_talk)) { startCall(null, config) }
+        title.text = config.name
+        emptyChoices.addView(Ui.text(this, getString(R.string.home_messages), 15f, Ui.MUTED, bold = true), Ui.lp(context = this, bottom = 8))
+        val row = QuickRow(this, vertical = true)
+        row.set(config.quick.filter { it.message }) { option, chip -> pressQuick(config, option, chip) }
+        emptyChoices.addView(row, Ui.lp(context = this, bottom = 16))
+        mark("main screen: no stream")
+    }
+
+    private fun startCall(resolved: Doorbell.Result?, config: CameraConfig) {
         title.text = config.name
         audioRetried = false
         ended = false; endedInBackground = false
@@ -885,7 +904,7 @@ class CallActivity : Activity() {
         rtc = config.webrtc
         failures = 0
         needFresh = false
-        if (shouldRing(resolved)) startRinging(config)
+        if (resolved != null && shouldRing(resolved)) startRinging(config)
         loadSnapshot(config)
         if (!networkUp()) { showDisconnected(getString(R.string.no_network), getString(R.string.banner_no_network)); return }
         showCall()

@@ -5,16 +5,18 @@ The app never says what to do, only "option 2 was pressed": what that does is ke
 
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.script import Script
 
-from .const import CONF_FRIGATE_CAMERA, CONF_FRIGATE_URL, CONF_QUICK, DOMAIN, EVENT_BUTTON
+from .const import CONF_CAMERA, CONF_FRIGATE_CAMERA, CONF_FRIGATE_URL, CONF_OPEN_DOOR, CONF_QUICK, DOMAIN, EVENT_BUTTON
 
 
 def open_door_option(entity_id: str, label: str = "Open door") -> dict[str, Any]:
@@ -22,38 +24,89 @@ def open_door_option(entity_id: str, label: str = "Open door") -> dict[str, Any]
     return {"id": 1, "label": label, "icon": "door", "hold": True, "action": [{"action": "button.press", "target": {"entity_id": entity_id}}]}
 
 
-# Ready-made quick options that speak a recorded message at the door (wibox_intercom_call.play_message). None is set up
-# by itself: the person picks one in the quick options, sees it filled in, and saves it.
-PRESETS: dict[str, dict[str, tuple[str, str]]] = {
-    # key: {language: (label, message)}
-    "coming": {
+# Message options: a quick option of this kind speaks a message at the door (play_message) and, when it says so, opens
+# the door once the message has ended, after a short wait (the lock's noise would cover the end of the message).
+DEFAULT_OPEN_DELAY = 1.0
+OPEN_DELAY_RANGE = (0.0, 5.0)
+SPEAKER = "\U0001f50a"
+DOOR = "\U0001f6aa"
+
+# Ready-made message options, none set up by itself: the person picks one, sees it filled in (and can change the text),
+# and saves it. key: (opens the door, {language: (label, message)})
+PRESETS: dict[str, tuple[bool, dict[str, tuple[str, str]]]] = {
+    "coming": (False, {
         "en": ("Coming down", "I'm coming down."),
         "es": ("Ahora bajo", "Ahora bajo."),
         "ca": ("Ara baixo", "Ara baixo."),
-    },
-    "mailbox": {
-        "en": ("Leave it in the mailbox", "We are not at home. Please leave it in the mailbox."),
-        "es": ("D\u00e9jelo en el buz\u00f3n", "No estamos en casa. D\u00e9jelo en el buz\u00f3n, por favor."),
-        "ca": ("Deixi-ho a la b\u00fastia", "No som a casa. Deixi-ho a la b\u00fastia, si us plau."),
-    },
-    "stairs": {
-        "en": ("Open: leave it on the stairs", "We are not at home. I'll open the door, please leave it on the stairs."),
-        "es": ("Abrir: d\u00e9jelo en la escalera", "No estamos en casa. Le abro, d\u00e9jelo en la escalera, por favor."),
-        "ca": ("Obrir: deixi-ho a l'escala", "No som a casa. Li obro, deixi-ho a l'escala, si us plau."),
-    },
+    }),
+    "moment": (False, {
+        "en": ("One moment", "One moment, please."),
+        "es": ("Un momento", "Un momento, por favor."),
+        "ca": ("Un moment", "Un moment, si us plau."),
+    }),
+    "open": (True, {
+        "en": ("I'll open", "I'll open the door for you."),
+        "es": ("Le abro", "Le abro."),
+        "ca": ("Li obro", "Li obro."),
+    }),
+    "inside": (True, {
+        "en": ("Leave it inside", "We're not at home. I'll open the door, please leave it inside the entrance. Thank you."),
+        "es": ("D\u00e9jelo en el portal", "No estamos en casa. Le abro, d\u00e9jelo dentro del portal, gracias."),
+        "ca": ("Deixi-ho al portal", "No som a casa. Li obro, deixi-ho dins del portal, gr\u00e0cies."),
+    }),
+    "mailbox": (False, {
+        "en": ("Mailbox", "We're not at home. Please leave it in the mailbox. Thank you."),
+        "es": ("Buz\u00f3n", "No estamos en casa. D\u00e9jelo en el buz\u00f3n, gracias."),
+        "ca": ("B\u00fastia", "No som a casa. Deixi-ho a la b\u00fastia, gr\u00e0cies."),
+    }),
+    "signature": (False, {
+        "en": ("Signature notice", "We're not at home. If you need a signature, please leave a notice in the mailbox. Thank you."),
+        "es": ("Aviso de firma", "No estamos en casa. Si necesita firma, deje el aviso en el buz\u00f3n, gracias."),
+        "ca": ("Av\u00eds de signatura", "No som a casa. Si necessita signatura, deixi l'av\u00eds a la b\u00fastia, gr\u00e0cies."),
+    }),
+    "later": (False, {
+        "en": ("Come back later", "We're not at home. Please come back later."),
+        "es": ("Vuelva m\u00e1s tarde", "No estamos en casa. Por favor, vuelva m\u00e1s tarde."),
+        "ca": ("Torni m\u00e9s tard", "No som a casa. Si us plau, torni m\u00e9s tard."),
+    }),
+    "not_interested": (False, {
+        "en": ("Not interested", "We're not interested, thank you."),
+        "es": ("No nos interesa", "No nos interesa, gracias."),
+        "ca": ("No ens interessa", "No ens interessa, gr\u00e0cies."),
+    }),
 }
-PRESETS_OPENING = ("stairs",)  # these open the door after the message, so they need hold to confirm
 
 
-def preset_option(key: str, language: str, intercom: str, open_door: str | None) -> dict[str, Any] | None:
-    """A ready-made option (without its id): the message, then the door for the ones that open it. None without a door."""
-    if key in PRESETS_OPENING and not open_door:
+def preset_option(key: str, language: str, open_door: str | None) -> dict[str, Any] | None:
+    """A ready-made message option (without its id). None for one that opens the door when there is no door button."""
+    opens, texts = PRESETS[key]
+    if opens and not open_door:
         return None
-    label, message = PRESETS[key].get(language.split("-")[0], PRESETS[key]["en"])
-    action: list[dict[str, Any]] = [{"action": f"{DOMAIN}.play_message", "data": {"intercom": intercom, "message": message}}]
-    if key in PRESETS_OPENING:
-        action.append({"action": "button.press", "target": {"entity_id": open_door}})
-    return {"label": label, "icon": "door" if key in PRESETS_OPENING else "bell", "hold": key in PRESETS_OPENING, "action": action}
+    label, message = texts.get(language.split("-")[0], texts["en"])
+    return message_option(label, message, opens, DEFAULT_OPEN_DELAY)
+
+
+def message_option(label: str, message: str, open_door: bool, open_delay: float, icon: str | None = None) -> dict[str, Any]:
+    """A message option. One that opens the door always needs hold to confirm."""
+    return {
+        "label": label,
+        "icon": icon or ("door" if open_door else "bell"),
+        "hold": True if open_door else False,
+        "message": message,
+        "open_door": open_door,
+        "open_delay": max(OPEN_DELAY_RANGE[0], min(OPEN_DELAY_RANGE[1], float(open_delay))),
+    }
+
+
+def is_message(option: dict[str, Any]) -> bool:
+    return bool(option.get("message"))
+
+
+def marked_label(option: dict[str, Any]) -> str:
+    """The label as Home Assistant lists it: a speaker for a message, speaker and door for message + open door."""
+    if not is_message(option):
+        return option["label"]
+    return f"{SPEAKER}{DOOR if option.get('open_door') else ''} {option['label']}"
 
 
 def options_of(entry: ConfigEntry) -> list[dict[str, Any]]:
@@ -62,7 +115,10 @@ def options_of(entry: ConfigEntry) -> list[dict[str, Any]]:
 
 def public_view(entry: ConfigEntry) -> list[dict[str, Any]]:
     """What the phone is told about the options: how to draw them, never what they do."""
-    return [{"id": o["id"], "label": o["label"], "icon": o["icon"], "hold": bool(o.get("hold"))} for o in options_of(entry)]
+    return [
+        {"id": o["id"], "label": o["label"], "icon": o["icon"], "hold": bool(o.get("hold")), "msg": is_message(o), "door": bool(o.get("open_door"))}
+        for o in options_of(entry)
+    ]
 
 
 def normalize_url(url: str) -> str:
@@ -97,9 +153,26 @@ async def async_run(hass: HomeAssistant, entry: ConfigEntry, option_id: int) -> 
     if option is None:
         return False
     hass.bus.async_fire(EVENT_BUTTON, {"intercom": entry.entry_id, "button": option_id, "label": option["label"]})
+    if is_message(option):
+        await async_run_message(hass, entry, option)
+        return True
     script = Script(hass, cv.SCRIPT_SCHEMA(option["action"]), f"WiBox {option['label']}", DOMAIN)
     await script.async_run(context=Context())
     return True
+
+
+async def async_run_message(hass: HomeAssistant, entry: ConfigEntry, option: dict[str, Any]) -> None:
+    """The message at the door; then, if the option says so, the wait and the door. The door never opens before the
+    message has ended: play_message returns when the audio is over."""
+    from .backchannel import async_play_message  # noqa: PLC0415 - only for message options
+
+    door = entry.data.get(CONF_OPEN_DOOR)
+    if option.get("open_door") and not door:
+        raise HomeAssistantError("This intercom has no open door button")
+    await async_play_message(hass, entry.data[CONF_CAMERA], message=option["message"])
+    if option.get("open_door"):
+        await asyncio.sleep(float(option.get("open_delay", DEFAULT_OPEN_DELAY)))
+        await hass.services.async_call("button", "press", {"entity_id": door}, blocking=True, context=Context())
 
 
 class Seen:

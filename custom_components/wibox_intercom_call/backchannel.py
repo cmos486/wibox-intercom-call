@@ -35,6 +35,7 @@ _LOGGER = logging.getLogger(__name__)
 MESSAGE_PATH = "/api/wibox_intercom_call/message"
 WAV_HEADER = 44
 PCMA_BYTES_PER_SECOND = 8000
+START_MARGIN = 0.5  # seconds go2rtc takes to start a message (ffmpeg, RTSP setup), seen about 0.1-0.3 s in CI
 KEEP_SECONDS = 30  # how long a message address answers after the message would have ended
 
 
@@ -199,5 +200,6 @@ async def async_play_message(hass: HomeAssistant, camera_entity: str, message: s
         wav = await async_convert(hass, path, data)
     seconds = await async_play(hass, camera_entity, wav, go2rtc, source)
     if wait:
-        await asyncio.sleep(seconds + 1)  # what comes next in a script (opening the door) waits for the message to end
+        # Until the audio has really ended at the door: go2rtc starts playing a moment after it took the message.
+        await asyncio.sleep(seconds + START_MARGIN)
     return seconds

@@ -141,4 +141,7 @@
     <string name="open_test_not_sent">The test could not be asked: %1$s</string>
     <string name="pair_again">pair this phone again</string>
     <string name="open_test_old_integration">The test needs WiBox Intercom Call 0.1.8 or later in Home Assistant: update the integration and test again.</string>
+    <string name="home_messages">Messages at the door</string>
+    <string name="home_hint">Send a message to the door without opening the video: the intercom\'s bus is busy only while the message plays.</string>
+    <string name="view_and_talk">View and talk</string>
 </resources>

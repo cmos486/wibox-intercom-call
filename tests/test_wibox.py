@@ -241,7 +241,7 @@ async def test_a_wibox_ring_opens_the_app_and_notifies_with_the_picture(hass: Ho
     assert package["ha"] == "https://ha.example.org"  # the external address: it works at home and away
     assert package["webrtc"]["ws"].startswith(f"/api/webrtc/ws?entity={CAMERA}&authSig=")
     assert package["webrtc"]["ice"] == ["stun:stun.example:3478"]
-    assert package["buttons"] == [{"id": 1, "label": "Open door", "icon": "door", "hold": True}]  # nothing about the action
+    assert package["buttons"] == [{"id": 1, "label": "Open door", "icon": "door", "hold": True, "msg": False, "door": False}]  # nothing about the action
     assert package["liveRing"] is False  # by default the phone shows the snapshot while it rings, no live video
     assert "button.press" not in json.dumps(package)
     assert events[0].data == {"intercom": entry.entry_id, "name": "Portero", "kind": "ringing", "ring": "call-42"}

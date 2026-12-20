@@ -186,6 +186,16 @@ Validated in CI (`ci/canary/backchannel_canary.py`) against the real go2rtc and 
 that offers a PCMA backchannel and records what it gets. Not validated: a WiBox (its ONVIF backchannel, whether the
 panel plays audio with no call active, and how the bus behaves), which needs the real intercom.
 
+### Message quick options (v0.3.1)
+
+A quick option is either an action (`action`: a script) or a message (`message`, `open_door`, `open_delay`). A message
+option runs in `quick.async_run_message`: `play_message`, which returns when the audio has ended at the door (its
+length plus 0.5 s for go2rtc to start it), then `open_delay` (0-5 s, default 1), then `button.press` on the
+intercom's open door button. The phone gets `msg` and `door` with each option (never the text) to mark them (speaker,
+speaker + door) and to show the message ones on its main screen. That screen appears when the app is opened by hand
+on an intercom with message options: it opens no stream, and a press goes over the sealed channel as any quick
+option. Up to four options: four chips fit side by side on a 360 dp wide call screen (checked on an emulator).
+
 ## The last ring in Home Assistant
 
 `history.py` keeps one record per intercom (time, call id, result, phone, duration, description, photo time) in the

@@ -270,3 +270,20 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
   - the ready-made "open: leave it on the stairs" (message, then the door);
   - the description on the real phone (ringing screen, late on the call screen, history) with a real AI automation;
   - the "Last ring" sensor and photo after real rings (answered on the phone, the handset, the door, missed).
+
+## v0.3.1: message options, messages without a call
+
+- Message quick options (message, "Message + open the door", "Wait before opening" 1 s by default, 0-5 s; hold to
+  confirm always on for those that open), eight ready-made messages (en/es/ca) replacing the three of v0.3.0, up to
+  four quick options, and the app's main screen with the message buttons and no stream.
+- **Tested** (no WiBox, no production Home Assistant, no phone):
+  - 64 integration tests (new: the order audio end -> wait -> door through the app channel, the ready-made list and
+    its marks, editing the text before saving with hold kept on, the eight presets in three languages, the phone
+    told which options are messages);
+  - 42 app unit tests (new: message and door flags, four options kept) and the debug build;
+  - on an Android emulator (not a phone), with a test package: four chips side by side fit on the call screen opened
+    by hand (no ring), with speaker / speaker + door marks; opened from the launcher, the main screen shows only the
+    message options and "View and talk", the log says "main screen: no stream", and a press is sent over the sealed
+    channel (Home Assistant unreachable on purpose there, so the app showed "Home Assistant could not be reached").
+- **Pending, with the real intercom**: a message option from the main screen and from a ring; "Le abro" opening the
+  door after the message with the 1 s wait (is the end of the message heard?).

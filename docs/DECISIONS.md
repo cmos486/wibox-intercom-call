@@ -358,3 +358,17 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   WiBox gives no end.
 - **The message canary uses a fake camera and a CI-only text to speech** (no internet, no demo integration, which
   adds its own cameras). The real WiBox is never used.
+
+## Message options, messages without a call (v0.3.1)
+
+- **Message options are their own kind** (`message`, `open_door`, `open_delay`) instead of an action list with
+  play_message and button.press: the wait, the order (audio end, wait, door) and hold to confirm are kept by the
+  integration, not by what the person types. The v0.3.0 ready-made options, saved as actions, keep working as actions.
+- **"End of the audio"** is play_message's length plus 0.5 s (go2rtc starts a message 0.1-0.3 s after taking it, seen
+  in CI); the configurable wait comes after it.
+- **The main screen without video appears only for intercoms with message options**, and only when the app is opened
+  by hand. Alternative: always open on it (one more tap for everyone who only wants to look). Without message options
+  the app opens straight into the call, as before.
+- **The app's press waits up to 45 s** for Home Assistant (a 15 s message, the wait, the door), was 25 s.
+- **Four quick options**: they fit side by side on a 360 dp screen (emulator, labels in two lines at most, ellipsized).
+- **Ready-made messages replaced**: the eight asked for, in English, Spanish and Catalan; none set up by itself.
