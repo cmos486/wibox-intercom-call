@@ -16,8 +16,12 @@ las opciones estan en el [README](../README.md) (en ingles).
 
 ## Instalacion
 
-1. **Integracion**: HACS > menu > Repositorios personalizados > `https://github.com/cmos486/wibox-intercom-call`, tipo
-   Integracion. Instala "WiBox Intercom Call" y reinicia Home Assistant.
+1. **Integracion** (Home Assistant 2026.11 o superior): Ajustes > **Marketplace** > menu (tres puntos) > anadir
+   repositorio personalizado ("Add from link") con `cmos486/wibox-intercom-call`, categoria Integracion. Hace falta
+   tener una cuenta de GitHub conectada al Marketplace. Instala "WiBox Intercom Call" y reinicia Home Assistant. Las
+   actualizaciones salen en el propio Marketplace y requieren reiniciar HA.
+   Con Home Assistant 2026.10 o anterior: HACS > menu > Repositorios personalizados >
+   `https://github.com/cmos486/wibox-intercom-call`, tipo Integracion; instala y reinicia.
 2. **Anadir el portero** (en HA): Ajustes > Dispositivos y servicios > Anadir integracion > WiBox Intercom Call. Elige
    el evento de llamada, la camara, el boton de abrir puerta, el sensor de puerta (opcional) y los moviles que suenan.
 3. **App** (en el movil): instala `wiboxcall-<version>.apk` desde

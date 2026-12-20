@@ -445,5 +445,6 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
   would open the real door and the second would store a fake pairing.
 - **Home Assistant screenshots** from the canary's Docker Home Assistant (2026.12.3) with Playwright, in English, with
   a template button standing in for the open door button and go2rtc's test pattern as the camera.
-- **Installation** described as a HACS custom repository (the integration is not in the default HACS list).
+- **Installation**: the built-in Marketplace (Home Assistant 2026.11+, replaces HACS) as the main way, HACS for
+  2026.10 or older (corrected after the owner explained what "Marketplace" meant).
 - **Version 0.3.6** for both parts with no code change, so the release tag matches the manifest and the app.

@@ -60,11 +60,22 @@ replaced. See [NOTICE](NOTICE).
 
 ## Installation
 
-### 1. The integration (HACS)
+### 1. The integration (Marketplace)
+
+**Home Assistant 2026.11 or newer** (the built-in Marketplace, which replaces HACS):
+
+1. Settings > **Marketplace** > menu (three dots) > add a custom repository ("Add from link"):
+   `cmos486/wibox-intercom-call`, category **Integration**. The Marketplace needs a GitHub account connected to it.
+2. Install "WiBox Intercom Call" and restart Home Assistant.
+
+Updates appear in the Marketplace itself; installing one needs a restart of Home Assistant.
+
+**Home Assistant 2026.10 or older** (HACS):
 
 1. HACS > menu > Custom repositories: add `https://github.com/cmos486/wibox-intercom-call`, type Integration.
-   (Or copy `custom_components/wibox_intercom_call` into your `config/custom_components/` by hand.)
 2. Install "WiBox Intercom Call" and restart Home Assistant.
+
+Or copy `custom_components/wibox_intercom_call` into your `config/custom_components/` by hand.
 
 ### 2. Add the intercom (in Home Assistant)
 
@@ -353,7 +364,7 @@ Update the integration to 0.3.4 or newer: the link opens a player page in a new 
 form with Preview ticked again for a new one.
 
 **Forms show old texts or fields after an update.**
-Restart Home Assistant after updating the integration, then reload the browser without its cache (Ctrl+Shift+R, or
+Updates of the integration show up in the Marketplace (HACS on 2026.10 or older). Restart Home Assistant after updating, then reload the browser without its cache (Ctrl+Shift+R, or
 clear the Home Assistant app's frontend cache on a phone).
 
 **App updates.**
