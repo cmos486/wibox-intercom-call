@@ -232,9 +232,12 @@ async def test_a_wibox_ring_opens_the_app_and_notifies_with_the_picture(hass: Ho
     await hass.async_block_till_done()
 
     sent = calls["mobile_app_phone"]
-    assert [c.data["message"] for c in sent] == ["command_activity", "Someone is at the door"]
+    # The app first, then the notification without waiting for the snapshot, then the same notification with the picture.
+    assert [c.data["message"] for c in sent] == ["command_activity", "Someone is at the door", "Someone is at the door"]
     assert sent[0].data["data"]["intent_class_name"] == "es.cmos486.wiboxcall.CallActivity"
-    note = sent[1].data["data"]
+    assert "image" not in sent[1].data["data"]
+    note = sent[2].data["data"]
+    assert note["alert_once"] is True and note["tag"] == sent[1].data["data"]["tag"]
     assert note["image"].startswith(f"/api/wibox_intercom_call/snapshot/{entry.entry_id}?t=") and note["clickAction"].startswith("intent:#Intent;package=es.cmos486.wiboxcall;")
 
     package = json.loads(open_package(keys["mobile_app_phone"][1], _blob(sent[0])))
@@ -248,7 +251,7 @@ async def test_a_wibox_ring_opens_the_app_and_notifies_with_the_picture(hass: Ho
     assert events[0].data == {"intercom": entry.entry_id, "name": "Portero", "kind": "ringing", "ring": "call-42"}
 
 
-@pytest.mark.parametrize(("mode", "messages"), [("notify", ["Someone is at the door"]), ("open_app", ["command_activity"]), ("both", ["command_activity", "Someone is at the door"])])
+@pytest.mark.parametrize(("mode", "messages"), [("notify", ["Someone is at the door"] * 2), ("open_app", ["command_activity"]), ("both", ["command_activity", "Someone is at the door", "Someone is at the door"])])
 async def test_a_ring_reaches_the_phone_by_the_chosen_mode(hass: HomeAssistant, mode, messages) -> None:
     entry, calls, keys = await _paired(hass, ring_mode=mode)
     fire(hass, "ringing")
@@ -261,7 +264,7 @@ async def test_an_unpaired_phone_still_rings_but_cannot_answer(hass: HomeAssista
     await _entry(hass)
     fire(hass, "ringing")
     await hass.async_block_till_done()
-    assert len(calls) == 1 and "clickAction" not in calls[0].data["data"] and "Pair this phone" in calls[0].data["message"]
+    assert len(calls) == 2 and "clickAction" not in calls[0].data["data"] and "Pair this phone" in calls[0].data["message"]
 
 
 async def test_only_a_fresh_ringing_event_rings(hass: HomeAssistant) -> None:
@@ -278,7 +281,7 @@ async def test_only_a_fresh_ringing_event_rings(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     fire(hass, "ringing", "c1", when=dt_util.utcnow() + timedelta(milliseconds=5))  # the same call announced again
     await hass.async_block_till_done()
-    assert [c.data["message"] for c in sent] == ["command_activity", "Someone is at the door"]
+    assert [c.data["message"] for c in sent] == ["command_activity", "Someone is at the door", "Someone is at the door"]
 
 
 async def test_the_snapshot_is_asked_again_when_the_wibox_gives_an_empty_one(hass: HomeAssistant, fake_camera) -> None:
@@ -548,8 +551,8 @@ async def test_each_phone_keeps_the_alert_chosen_when_paired(hass: HomeAssistant
     assert entry.options["quick_options"][0]["label"] == "Garage"  # the rest of the options kept
     fire(hass, "ringing", "call-9")
     await hass.async_block_till_done()
-    assert [c.data["message"] for c in calls["mobile_app_phone"]] == ["command_activity", "Someone is at the door"]
-    assert [c.data["message"] for c in calls["mobile_app_tablet"]] == ["Someone is at the door"]
+    assert [c.data["message"] for c in calls["mobile_app_phone"]] == ["command_activity", "Someone is at the door", "Someone is at the door"]
+    assert [c.data["message"] for c in calls["mobile_app_tablet"]] == ["Someone is at the door"] * 2
 
 
 async def test_quick_options_are_added_edited_and_removed(hass: HomeAssistant) -> None:
@@ -606,7 +609,7 @@ async def test_live_video_while_ringing_goes_in_the_package(hass: HomeAssistant)
 async def test_the_test_ring_service(hass: HomeAssistant) -> None:
     entry, calls, keys = await _paired(hass)
     await hass.services.async_call(DOMAIN, "test_ring", {}, blocking=True)
-    assert [c.data["message"] for c in calls["mobile_app_phone"]] == ["command_activity", "Someone is at the door"]
+    assert [c.data["message"] for c in calls["mobile_app_phone"]] == ["command_activity", "Someone is at the door", "Someone is at the door"]
 
 
 async def test_the_send_doorbells_service(hass: HomeAssistant) -> None:
@@ -674,3 +677,48 @@ async def test_the_options_test_the_automatic_opening_on_a_phone(hass: HomeAssis
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "open_test_sent"
     _probe(calls["mobile_app_phone"][-1])
+
+
+# --- Delivery priority ---
+
+
+async def test_every_push_that_must_arrive_now_is_high_priority_with_no_ttl(hass: HomeAssistant) -> None:
+    """Normal FCM priority lets Android hold a message in Doze: a real ring reached the phone 19 s late."""
+    from custom_components.wibox_intercom_call.ring import direct_payload, open_test_payload
+
+    for payload in (direct_payload(["a", "b"]), open_test_payload("p")):
+        assert payload["data"]["priority"] == "high" and payload["data"]["ttl"] == 0
+
+    entry, calls, keys = await _paired(hass, ring_mode="both")
+    fire(hass, "ringing", "c-prio")
+    await hass.async_block_till_done()
+    for call in calls["mobile_app_phone"]:
+        assert call.data["data"]["priority"] == "high" and call.data["data"]["ttl"] == 0, call.data["message"]
+
+    calls["mobile_app_phone"].clear()
+    await hass.services.async_call(DOMAIN, "send_doorbells", {"open_app": True}, blocking=True)
+    direct = calls["mobile_app_phone"][-1].data
+    assert direct["message"] == "command_activity" and direct["data"]["priority"] == "high" and direct["data"]["ttl"] == 0
+
+
+async def test_the_picture_does_not_bring_back_an_answered_ring(hass: HomeAssistant, fake_camera) -> None:
+    """The snapshot arriving after the ring ended must not put the ring notification back."""
+    import asyncio
+
+    gate = asyncio.Event()
+
+    async def slow(*_args, **_kwargs):
+        await gate.wait()
+        return Image("image/jpeg", JPEG)
+
+    fake_camera.side_effect = slow
+    entry, calls, keys = await _paired(hass, ring_mode="notify")
+    fire(hass, "ringing", "c-late")
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    sent = calls["mobile_app_phone"]
+    assert [c.data["message"] for c in sent] == ["Someone is at the door"]  # out before the snapshot
+    hass.data[DOMAIN]["rings"][entry.entry_id]["state"] = "answered"
+    gate.set()
+    await hass.async_block_till_done()
+    assert len(sent) == 1

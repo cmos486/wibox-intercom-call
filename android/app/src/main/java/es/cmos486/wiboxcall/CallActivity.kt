@@ -82,6 +82,7 @@ class CallActivity : Activity() {
     private var audioRetried = false  // the silent-audio retry is done at most once per call
     private var statsTicks = 0
     private lateinit var diagText: TextView
+    private var intentArrivedMs = 0L
     private var lostBannerShown = false
     private var disconnected = false
     private var callMode: CallMode? = null
@@ -916,6 +917,10 @@ class CallActivity : Activity() {
         }
         // Opened by hand (not by a ring): straight into the call, unless Settings says "Messages screen (no video)":
         // then the main screen, with no video and no WebRTC, where a message holds the bus only while it plays.
+        if (resolved is Doorbell.Result.Found && resolved.fromIntent && config.issued > 0 && intentArrivedMs > 0) {
+            DiagLog.log(this, "ring package issued ${config.issued} (unix s), intent ${intentArrivedMs - config.issued * 1000} ms later (HA -> phone, both clocks)")
+            intentArrivedMs = 0
+        }
         val byHand = !resolved.let { it is Doorbell.Result.Found && it.fromIntent } && !intent.getBooleanExtra("test_ring", false)
         if (byHand) refreshConfig(config)
         if (byHand && !ringing && OpenSettings(this).messagesScreen && config.quick.any { it.message }) { showHome(config); return }
@@ -1103,6 +1108,11 @@ class CallActivity : Activity() {
         // Debug builds only, for tests from the command line: `--es debug_pair <pairing code>` pairs this phone.
         if (BuildConfig.DEBUG) intent.getStringExtra("debug_pair")?.let { runCatching { KeyVault.save(Sealed.parsePairing(it)) } }
         Log.i(TAG, "intent: action=${intent.action} extras=${intent.extras?.keySet()?.joinToString()}")
+        // When the intent reached the app (wall clock, ms), to measure Home Assistant -> phone delivery of a ring.
+        if (intent.hasExtra("blob") || intent.getBooleanExtra("test_ring", false)) {
+            intentArrivedMs = System.currentTimeMillis()
+            DiagLog.log(this, "intent arrived at ${java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.ROOT).format(java.util.Date(intentArrivedMs))}")
+        }
     }
 
     override fun onDestroy() {

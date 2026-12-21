@@ -448,3 +448,19 @@ Each entry: the decision, the alternatives, and why. Ask me to revisit any of th
 - **Installation**: the built-in Marketplace (Home Assistant 2026.11+, replaces HACS) as the main way, HACS for
   2026.10 or older (corrected after the owner explained what "Marketplace" meant).
 - **Version 0.3.6** for both parts with no code change, so the release tag matches the manifest and the app.
+
+## Ring delivery: high priority pushes, notification before the snapshot (v0.3.7)
+
+- **Seen**: a real ring reached the phone 19 s after `ringing` in Home Assistant; the app rang 82 ms after its
+  intent, so the delay was the push. The `command_activity` messages (ring, test screen, `send_doorbells` with
+  `open_app`) went without `priority`/`ttl`, so FCM delivered them as normal priority and Android held them in Doze.
+- **Decision**: every push that must arrive now carries `"priority": "high", "ttl": 0` (one `URGENT` constant in
+  `ring.py`). The Companion docs give these two only for ordinary notifications (critical notifications page) and say
+  nothing either way for commands; the app sends all notify data through the same FCM path, so they are set on the
+  commands too. To be confirmed on the next real ring with the new diagnostics line.
+- **Order of a ring**: `command_activity` first (as before), then the ring notification at once, then the snapshot;
+  when the picture is ready the same notification (same tag) is sent again with `image` and `alert_once: true`, so it
+  does not ring a second time. Not sent if the ring was answered, missed or replaced meanwhile, so an ended ring is
+  never brought back. Before, the notification in `notify`/`both` waited for the snapshot and its retries.
+- **App diagnostics**: the time the intent arrives (wall clock, ms) and, for a ring, `issued` of the package and the
+  difference: Home Assistant -> phone latency, with second precision on `issued` and both clocks assumed in sync.

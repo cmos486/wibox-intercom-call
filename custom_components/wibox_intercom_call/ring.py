@@ -9,7 +9,7 @@ import time
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .answered import start_ring
+from .answered import RINGING, start_ring
 from .const import (
     APP_ACTIVITY,
     APP_PACKAGE,
@@ -88,6 +88,11 @@ def build_package(hass: HomeAssistant, entry: ConfigEntry, ring: bool = False, r
     ).encode()
 
 
+# FCM high priority and no time to live: a ring must reach a phone in Doze at once, not at its next maintenance window
+# (a real ring with normal priority arrived 19 s late). The Companion app passes these on for commands too.
+URGENT = {"priority": "high", "ttl": 0}
+
+
 def direct_payload(packages: list[str]) -> dict:
     """The Home Assistant app's `command_activity`: it launches WiBox Call itself, with the sealed package(s) as extras.
 
@@ -101,6 +106,7 @@ def direct_payload(packages: list[str]) -> dict:
             "intent_class_name": f"{APP_PACKAGE}.CallActivity",
             "intent_action": "android.intent.action.MAIN",
             "intent_extras": ",".join(f"blob{'' if i == 0 else i}:{package}:String" for i, package in enumerate(packages)),
+            **URGENT,
         },
     }
 
@@ -119,6 +125,7 @@ def open_test_payload(package: str) -> dict:
             "intent_class_name": APP_OPEN_TEST,
             "intent_action": "android.intent.action.MAIN",
             "intent_extras": f"probe:{package}:String",
+            **URGENT,
         },
     }
 
@@ -166,30 +173,37 @@ async def async_ring(hass: HomeAssistant, entry: ConfigEntry, kind: str, call_id
         if sealed[service] is not None and phone_mode(entry, service) in ("open_app", "both"):
             await _notify(hass, service, direct_payload([sealed[service]]))
 
-    sources = [s for s in (entry.data.get(CONF_CAMERA), entry.options.get(CONF_SNAPSHOT)) if s]
-    image = None
-    if (data := await async_take(hass, sources)) is not None:
-        # Kept in memory and shown from an address that needs a login: the Companion app sends its own.
-        image = f"{store_snapshot(hass, entry.entry_id, data)}?t={int(time.time())}"
-        await history(hass).async_photo(entry.entry_id, ring_id, data)
-
+    # The notification goes out now too: the snapshot can take seconds (retries), the picture follows in an update.
+    notified: dict[str, dict] = {}
     for service in phones:
         if sealed[service] is not None and phone_mode(entry, service) == "open_app":
             continue
         payload = {
             "title": name,
             "message": text(hass, "ring"),
-            "data": {"tag": tag(entry), "channel": "wibox_call_ring", "importance": "high", "ttl": 0, "priority": "high"},
+            "data": {"tag": tag(entry), "channel": "wibox_call_ring", "importance": "high", **URGENT},
         }
-        if image:
-            payload["data"]["image"] = image
         if sealed[service] is not None:
             uri = intent_uri(sealed[service])
             payload["data"]["clickAction"] = uri
             payload["data"]["actions"] = [{"action": "URI", "title": text(hass, "answer"), "uri": uri}]
         else:
             payload["message"] = text(hass, "unpaired")
+        notified[service] = payload
         await _notify(hass, service, payload)
+
+    sources = [s for s in (entry.data.get(CONF_CAMERA), entry.options.get(CONF_SNAPSHOT)) if s]
+    if (data := await async_take(hass, sources)) is not None:
+        # Kept in memory and shown from an address that needs a login: the Companion app sends its own.
+        image = f"{store_snapshot(hass, entry.entry_id, data)}?t={int(time.time())}"
+        await history(hass).async_photo(entry.entry_id, ring_id, data)
+        current = hass.data[DOMAIN].get("rings", {}).get(entry.entry_id) or {}
+        if current.get("id") != ring_id or current.get("state") != RINGING:
+            return ring_id  # answered, missed or a newer ring meanwhile: the notification is not put back
+        for service, payload in notified.items():
+            # Same tag: replaces the notification with the picture, without ringing a second time.
+            update = {**payload, "data": {**payload["data"], "image": image, "alert_once": True}}
+            await _notify(hass, service, update)
     return ring_id
 
 

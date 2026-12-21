@@ -388,3 +388,15 @@ Done after this review (see DECISIONS, "Public repository, history rewritten fir
   with the last ring sensor and photo.
 - Every screenshot with a camera image (ringing thumbnail, call video, history photo) was blurred and checked by eye.
 - No code change; the version number only.
+
+## v0.3.7: rings delivered at once
+
+- `command_activity` (ring, test screen, `send_doorbells` direct) now with FCM `priority: high` and `ttl: 0`; a real
+  ring had arrived 19 s late as a normal priority push.
+- The ring notification no longer waits for the snapshot: it goes out right after the app is opened, and is updated
+  with the picture (same tag, `alert_once`) unless the ring has ended meanwhile.
+- App diagnostics log: "intent arrived at HH:mm:ss.SSS" and "ring package issued ... intent N ms later".
+- **Tested**: 76 integration tests (new: priority/ttl on every ring push, test screen and direct `send_doorbells`;
+  the notification is out before a slow snapshot and the picture does not bring back an answered ring); app unit
+  tests and debug build.
+- **Not tested**: a real ring on the real phone in Doze (the owner's WiBox, Home Assistant and phone were not touched).
